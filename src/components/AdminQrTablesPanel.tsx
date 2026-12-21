@@ -101,7 +101,7 @@ export function AdminQrTablesPanel() {
 
   return (
     <div className="space-y-6">
-      <div className="no-print bg-white rounded-3xl border border-[#DCE4EE] p-5 sm:p-6 shadow-xs space-y-5">
+      <div className="no-print bg-white rounded-2xl border border-[#DCE4EE] p-5 sm:p-6 shadow-xs space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#DCE4EE] pb-4">
           <div>
             <h2 className="font-display text-xl font-bold flex items-center gap-2">
@@ -210,7 +210,7 @@ export function AdminQrTablesPanel() {
         {cards.map((card) => (
           <div
             key={card.label}
-            className="bg-white rounded-3xl border-2 border-[#0B2154]/15 p-4 flex flex-col items-center text-center shadow-xs break-inside-avoid"
+            className="bg-white rounded-2xl border border-[#DCE4EE] p-4 flex flex-col items-center text-center shadow-xs break-inside-avoid hover:border-[#D99B16]/50 transition-colors"
           >
             <span className="px-3 py-1 rounded-full bg-[#0B2154] text-[#F3C969] text-[10px] font-bold uppercase tracking-widest">
               CW Coffee • Scan & Order

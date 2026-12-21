@@ -307,7 +307,7 @@ export function AdminFinancePanel({
         {/* LEFT: Form Catat Keuangan */}
         <form
           onSubmit={handleSubmit}
-          className="lg:col-span-5 bg-white rounded-3xl border border-[#DCE4EE] p-5 sm:p-6 shadow-xs space-y-4"
+          className="lg:col-span-5 bg-white rounded-2xl border border-[#DCE4EE] p-5 sm:p-6 shadow-xs space-y-4"
         >
           <div>
             <h2 className="font-display text-xl font-bold text-[#0B2154]">
@@ -490,11 +490,16 @@ export function AdminFinancePanel({
         </form>
 
         {/* RIGHT: Tabel Riwayat Keuangan */}
-        <div className="lg:col-span-7 bg-white rounded-3xl border border-[#DCE4EE] p-5 sm:p-6 shadow-xs space-y-4">
+        <div className="lg:col-span-7 bg-white rounded-2xl border border-[#DCE4EE] p-5 sm:p-6 shadow-xs space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="font-display text-lg font-bold text-[#0B2154]">
-              Buku Kas Uang Masuk & Keluar ({total})
-            </h3>
+            <div>
+              <h3 className="font-display text-lg font-bold text-[#0B2154]">
+                Buku Kas Uang Masuk & Keluar ({total})
+              </h3>
+              <p className="text-[11px] text-[#52627A]">
+                Riwayat seluruh pemasukan manual & pengeluaran operasional kedai.
+              </p>
+            </div>
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -515,8 +520,8 @@ export function AdminFinancePanel({
             </div>
           </div>
 
-          <div className="grid sm:grid-cols-4 gap-2">
-            <div className="relative sm:col-span-2">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-12 gap-2">
+            <div className="relative sm:col-span-2 lg:col-span-4">
               <Search className="w-4 h-4 text-[#52627A] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="search"
@@ -536,127 +541,126 @@ export function AdminFinancePanel({
                   page: 1,
                 })
               }
-              className="px-3 py-2 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-xs font-semibold"
+              className="lg:col-span-3 px-3 py-2 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-xs font-semibold"
             >
               <option value="ALL">Semua Arus Kas</option>
               <option value="INCOME">Uang Masuk</option>
               <option value="EXPENSE">Uang Keluar</option>
             </select>
-            <input
-              type="month"
-              value={filterMonth}
-              onChange={(e) => onFilterChange({ month: e.target.value, page: 1 })}
-              className="px-3 py-2 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-xs font-mono"
-            />
-          </div>
-
-          <div>
             <select
               value={filterCategory}
               onChange={(e) =>
                 onFilterChange({ category: e.target.value, page: 1 })
               }
-              className="w-full sm:w-auto px-3 py-2 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-xs font-semibold"
+              className="lg:col-span-3 px-3 py-2 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-xs font-semibold"
             >
-              <option value="ALL">Semua Kategori Akuntansi</option>
+              <option value="ALL">Semua Kategori</option>
               {allCategoryFilterOptions.map((c) => (
                 <option key={c} value={c}>
                   {c}
                 </option>
               ))}
             </select>
+            <input
+              type="month"
+              value={filterMonth}
+              onChange={(e) => onFilterChange({ month: e.target.value, page: 1 })}
+              className="lg:col-span-2 px-2.5 py-2 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-xs font-mono"
+            />
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="border-b border-[#DCE4EE] text-[#52627A] uppercase tracking-wider text-[11px]">
-                  <th className="py-2.5 px-2">Tanggal & Kode</th>
-                  <th className="py-2.5 px-2">Keterangan & Kategori</th>
-                  <th className="py-2.5 px-2">Nominal</th>
-                  <th className="py-2.5 px-2 text-right">Aksi</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#F4F7FA]">
-                {loading && entries.length === 0 ? (
-                  Array.from({ length: 4 }).map((_, idx) => (
-                    <tr key={idx}>
-                      <td colSpan={4} className="py-2">
-                        <div className="h-10 rounded-xl bg-slate-100 animate-pulse" />
-                      </td>
-                    </tr>
-                  ))
-                ) : entries.length === 0 ? (
-                  <tr>
-                    <td colSpan={4} className="py-10 text-center text-[#52627A]">
-                      Belum ada catatan uang masuk/keluar sesuai filter ini.
-                    </td>
+          <div className="rounded-2xl border border-[#DCE4EE] overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="bg-[#F4F7FA] border-b border-[#DCE4EE] text-[#52627A] uppercase tracking-wider text-[11px]">
+                    <th className="py-2.5 px-3">Tanggal & Kode</th>
+                    <th className="py-2.5 px-3">Keterangan & Kategori</th>
+                    <th className="py-2.5 px-3 text-right">Nominal</th>
+                    <th className="py-2.5 px-3 text-right">Aksi</th>
                   </tr>
-                ) : (
-                  entries.map((item) => (
-                    <tr key={item.id} className="hover:bg-[#F4F7FA]">
-                      <td className="py-3 px-2 whitespace-nowrap">
-                        <p className="font-mono font-bold text-[#0B2154]">
-                          {item.entry_date}
-                        </p>
-                        <p className="font-mono text-[10px] text-[#52627A]">
-                          {item.entry_code} • {item.payment_method}
-                        </p>
-                      </td>
-                      <td className="py-3 px-2">
-                        <p className="font-semibold text-[#0B2154]">
-                          {item.title}
-                        </p>
-                        <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
-                          <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                              item.entry_type === 'INCOME'
-                                ? 'bg-emerald-100 text-emerald-800'
-                                : 'bg-rose-100 text-rose-800'
-                            }`}
-                          >
-                            {item.entry_type === 'INCOME' ? 'Masuk' : 'Keluar'}
-                          </span>
-                          <span className="text-[11px] text-[#52627A]">
-                            {item.category}
-                          </span>
-                          {item.receipt_url && (
-                            <a
-                              href={item.receipt_url}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-[#0B2154] underline"
-                            >
-                              Nota <ExternalLink className="w-2.5 h-2.5" />
-                            </a>
-                          )}
-                        </div>
-                      </td>
-                      <td
-                        className={`py-3 px-2 font-mono font-bold whitespace-nowrap ${
-                          item.entry_type === 'INCOME'
-                            ? 'text-emerald-700'
-                            : 'text-rose-700'
-                        }`}
-                      >
-                        {item.entry_type === 'INCOME' ? '+' : '-'}
-                        {formatRupiah(item.amount)}
-                      </td>
-                      <td className="py-3 px-2 text-right">
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteEntry(item)}
-                          className="p-1.5 rounded-lg text-red-700 hover:bg-red-50 cursor-pointer"
-                          title="Hapus catatan"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                </thead>
+                <tbody className="divide-y divide-[#F4F7FA]">
+                  {loading && entries.length === 0 ? (
+                    Array.from({ length: 4 }).map((_, idx) => (
+                      <tr key={idx}>
+                        <td colSpan={4} className="p-2.5">
+                          <div className="h-10 rounded-xl bg-slate-100 animate-pulse" />
+                        </td>
+                      </tr>
+                    ))
+                  ) : entries.length === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="py-10 text-center text-[#52627A]">
+                        Belum ada catatan uang masuk/keluar sesuai filter ini.
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+                  ) : (
+                    entries.map((item) => (
+                      <tr key={item.id} className="hover:bg-[#F4F7FA]/80 transition-colors">
+                        <td className="py-3 px-3 whitespace-nowrap">
+                          <p className="font-mono font-bold text-[#0B2154]">
+                            {item.entry_date}
+                          </p>
+                          <p className="font-mono text-[10px] text-[#52627A]">
+                            {item.entry_code} • {item.payment_method}
+                          </p>
+                        </td>
+                        <td className="py-3 px-3">
+                          <p className="font-semibold text-[#0B2154]">
+                            {item.title}
+                          </p>
+                          <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                item.entry_type === 'INCOME'
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : 'bg-rose-100 text-rose-800'
+                              }`}
+                            >
+                              {item.entry_type === 'INCOME' ? 'Masuk' : 'Keluar'}
+                            </span>
+                            <span className="text-[11px] text-[#52627A]">
+                              {item.category}
+                            </span>
+                            {item.receipt_url && (
+                              <a
+                                href={item.receipt_url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-[#0B2154] underline"
+                              >
+                                Nota <ExternalLink className="w-2.5 h-2.5" />
+                              </a>
+                            )}
+                          </div>
+                        </td>
+                        <td
+                          className={`py-3 px-3 text-right font-mono font-bold tabular-nums whitespace-nowrap ${
+                            item.entry_type === 'INCOME'
+                              ? 'text-emerald-700'
+                              : 'text-rose-700'
+                          }`}
+                        >
+                          {item.entry_type === 'INCOME' ? '+' : '-'}
+                          {formatRupiah(item.amount)}
+                        </td>
+                        <td className="py-3 px-3 text-right">
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteEntry(item)}
+                            className="p-1.5 rounded-lg text-red-700 hover:bg-red-50 cursor-pointer"
+                            title="Hapus catatan"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
 
           {totalPages > 1 && (

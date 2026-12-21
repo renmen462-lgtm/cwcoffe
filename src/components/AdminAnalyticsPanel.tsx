@@ -209,7 +209,7 @@ export function AdminAnalyticsPanel({
 
   return (
     <div id="cw-printable-analytics" className="space-y-6">
-      <div className="bg-white rounded-3xl border border-[#DCE4EE] p-5 sm:p-6 shadow-xs space-y-6">
+      <div className="bg-white rounded-2xl border border-[#DCE4EE] p-5 sm:p-6 shadow-xs space-y-6">
         {/* Header & Range Picker */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#DCE4EE] pb-4">
           <div>
