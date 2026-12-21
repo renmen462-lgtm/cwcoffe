@@ -33,7 +33,6 @@ import {
 } from 'lucide-react';
 import {
   DEFAULT_LANDING_CONFIG,
-  MENU_CATEGORIES,
   MenuCategoryFilter,
   MenuItem,
   OrderRecord,
@@ -44,6 +43,7 @@ import { resolveMenuVariantSelection } from '@/lib/menu-options';
 import { BrandLogo } from '@/components/BrandLogo';
 import { CartDrawer, CartEntry } from '@/components/CartDrawer';
 import { MenuVariantModal } from '@/components/MenuVariantModal';
+import { MenuWheelSwitcher } from '@/components/MenuWheelSwitcher';
 import { ReceiptModal } from '@/components/ReceiptModal';
 import { useToast } from '@/components/ToastProvider';
 import { cwSound, useSoundMuted } from '@/lib/sound';
@@ -63,36 +63,6 @@ interface LandingClientProps {
   isStaff: boolean;
   initialTable?: string;
 }
-
-const CATEGORY_CANVA_BANNERS: Record<
-  MenuCategoryFilter,
-  { img: string; caption: string }
-> = {
-  All: {
-    img: '/images/canva/cat-all.webp',
-    caption: 'Semua Menu Pilihan — Kopi, Non-Kopi, Minuman Dingin & Pastry 24 Jam',
-  },
-  Coffee: {
-    img: '/images/canva/cat-coffee.webp',
-    caption: 'Racikan Espresso Segar — Black Creamy, Americano, Caffè Latte',
-  },
-  'Non-Coffee': {
-    img: '/images/canva/cat-noncoffee.webp',
-    caption: 'Segar & Creamy — Fresh Honey Lemon, Milo Creamy, Matcha Latte',
-  },
-  'Cold Drinks': {
-    img: '/images/canva/cat-cold.webp',
-    caption: 'Favorit Tunjangan Produktif — Kopi Susu Sahabat, Salted Caramel & Cold Brew',
-  },
-  'Pastry & Food': {
-    img: '/images/canva/cat-pastry.webp',
-    caption: 'Pastry Panggang Hangat — Chocolate & French Butter Croissant',
-  },
-  'Eatery & Food': {
-    img: '/images/canva/cat-pastry.webp',
-    caption: 'Eatery & Sajian Pengisi Energi 24 Jam CW Coffee',
-  },
-};
 
 export function LandingClient({
   initialMenus,
@@ -149,6 +119,7 @@ export function LandingClient({
 
   // Menu category + search + pagination + client-side cache
   const [activeCategory, setActiveCategory] = useState<MenuCategoryFilter>('All');
+  const [wheelDirection, setWheelDirection] = useState<number>(1);
   const [searchInput, setSearchInput] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -362,8 +333,8 @@ export function LandingClient({
     }
   };
 
-  const handleCategoryChange = (cat: MenuCategoryFilter) => {
-    cwSound.play('click');
+  const handleCategoryChange = (cat: MenuCategoryFilter, dir = 1) => {
+    setWheelDirection(dir);
     setActiveCategory(cat);
     setPage(1);
   };
@@ -555,9 +526,6 @@ export function LandingClient({
       setSendingClub(false);
     }
   };
-
-  const activeBanner =
-    CATEGORY_CANVA_BANNERS[activeCategory] ?? CATEGORY_CANVA_BANNERS.All;
 
   const pillarIcons = [Clock, Coffee, Building2, CreditCard];
 
@@ -1037,76 +1005,26 @@ export function LandingClient({
             </div>
           </div>
 
-          {/* Animated Category Switch Tabs */}
-          <div className="flex items-center gap-2 overflow-x-auto py-5 no-scrollbar">
-            {MENU_CATEGORIES.map((category) => {
-              const active = activeCategory === category;
-              return (
-                <button
-                  key={category}
-                  type="button"
-                  onMouseEnter={() =>
-                    void prefetchMenus(category, debouncedSearch, 1)
-                  }
-                  onClick={() => handleCategoryChange(category)}
-                  className={`relative px-4 py-2.5 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer ${
-                    active
-                      ? 'text-white'
-                      : 'text-[#52627A] hover:text-[#0B2154] bg-[#F4F7FA]'
-                  }`}
-                >
-                  {active && (
-                    <motion.span
-                      layoutId="cwMenuCategoryPill"
-                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                      className="absolute inset-0 rounded-full bg-[#0B2154] shadow-md ring-2 ring-[#D99B16]/40"
-                    />
-                  )}
-                  <span className="relative z-10">{category}</span>
-                </button>
-              );
-            })}
-          </div>
+          {/* Interactive 360-degree Rotary Menu Wheel Switcher */}
+          <MenuWheelSwitcher
+            activeCategory={activeCategory}
+            totalInView={totalMenus}
+            onPrefetchCategory={(category) =>
+              void prefetchMenus(category, debouncedSearch, 1)
+            }
+            onSelectCategory={(category, direction) =>
+              handleCategoryChange(category, direction)
+            }
+          />
 
-          {/* Konsep A: Dynamic Canva Category Header Banner Transition */}
-          <div className="mb-6 overflow-hidden rounded-2xl border border-[#DCE4EE] bg-[#0B2154]">
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={`banner-${activeCategory}`}
-                initial={{ opacity: 0, x: 24, scale: 0.98 }}
-                animate={{ opacity: 1, x: 0, scale: 1 }}
-                exit={{ opacity: 0, x: -24, scale: 0.98 }}
-                transition={{ duration: 0.32, ease: 'easeOut' }}
-                className="relative h-28 sm:h-40 lg:h-48 overflow-hidden flex items-end"
-              >
-                <img
-                  src={activeBanner.img}
-                  alt={`Kategori ${activeCategory}`}
-                  decoding="async"
-                  className="absolute inset-0 w-full h-full object-cover object-center"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#07163A]/90 via-[#07163A]/20 to-transparent" />
-                <div className="relative z-10 w-full px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
-                  <p className="text-xs sm:text-sm font-semibold text-white">
-                    {activeBanner.caption}
-                  </p>
-                  <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#D99B16] text-[#07163A] text-[10px] font-bold uppercase tracking-wider shrink-0">
-                    <Sparkles className="w-3 h-3" />
-                    Canva Design
-                  </span>
-                </div>
-              </motion.div>
-            </AnimatePresence>
-          </div>
-
-          {/* Animated Menu Grid (3D Spring Stagger Transition) */}
+          {/* Animated Menu Grid (Directional Wheel Slide + 3D Spring Stagger Transition) */}
           <AnimatePresence mode="wait">
             <motion.div
               key={`${activeCategory}-${debouncedSearch}-${page}`}
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -12 }}
-              transition={{ duration: 0.28, ease: 'easeOut' }}
+              initial={{ opacity: 0, x: wheelDirection * 28, y: 12 }}
+              animate={{ opacity: 1, x: 0, y: 0 }}
+              exit={{ opacity: 0, x: wheelDirection * -28, y: -10 }}
+              transition={{ duration: 0.3, ease: 'easeOut' }}
               style={{ perspective: 1000 }}
             >
               {menus.length === 0 ? (

@@ -1,4 +1,4 @@
 # Rencana Revisi (Kosong)
 
-Semua revisi sebelumnya (v3.0 — 5 Fitur Operasional Lengkap) telah disetujui, diterapkan, diverifikasi, dan disinkronkan ke `prd.md`.
+Semua revisi sebelumnya (v3.1 — CW Rotary Flavor Wheel Menu Switcher) telah disetujui, diterapkan, diverifikasi, dan disinkronkan ke `prd.md`.
 Silakan tulis rencana revisi baru di sini apabila terdapat perubahan tambahan di masa mendatang.
