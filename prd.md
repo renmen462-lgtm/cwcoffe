@@ -181,7 +181,8 @@
   - Edge Function `manage-admin-users` (`ACTIVE`, `verify_jwt: true`) untuk CRUD akun `super_admin`, `admin`, dan `kasir`.
   - **Supabase Realtime** aktif pada `public.orders` untuk bel notifikasi order masuk real-time di `/kasir`.
 - **Role & Autentikasi:**
-  - `super_admin` (`admin@cwcoffee.id`): Hak penuh atas semua modul, termasuk manajemen akun staf/admin (dengan pengaman minimal 1 Super Admin aktif) dan hapus transaksi.
+  - Mendukung login memakai **username singkat** (contoh: `admin` otomatis dipetakan ke `admin@cwcoffee.id` lewat `resolveStaffLoginEmail`) maupun **email lengkap** di `/login` dan modal pembuatan akun Admin.
+  - `super_admin` (`admin` / `admin@cwcoffee.id`): Hak penuh atas semua modul, termasuk manajemen akun staf/admin (dengan pengaman minimal 1 Super Admin aktif) dan hapus transaksi.
   - `admin`: Hak penuh menu, varian, stok, QR Meja, analitik 24 jam, Landing Page CMS, promo, laporan, inbox, kasir, dan layar dapur.
   - `kasir`: Akses `/kasir` & `/dapur` (pembayaran Tunai/QRIS/Transfer, antrean bayar, monitor dapur barista, dan buka/tutup shift 24 jam).
 - **Desain Grafis, Performa & Sound:**
@@ -216,3 +217,4 @@
 - `2026-12-21 (Revisi v3.0 — 5 Fitur Operasional Lengkap)`: Implementasi QR Code Meja otomatis (`/?table=...` + generator SVG cetak Admin), Varian & Addon per item (validasi server + stok atomik `stock_qty` & `cancel_cw_order`), Layar Monitor Dapur / Barista (`/dapur` real-time + live timer), dan Analitik Jam Sibuk 24 Jam + Top Menu + Cetak Laporan PDF (`/api/analytics` & `get_cw_sales_analytics`).
 - `2026-12-21 (Revisi v3.1 — CW Rotary Flavor Wheel)`: Upgrade pemilih kategori menu Landing Page menjadi Roda Kategori 360° interaktif (`MenuWheelSwitcher.tsx`) dengan bingkai kompas SVG Navy-Gold, medallion foto produk & logo resmi CW Coffee (*fallback setelah Nano Banana HTTP 429 quota limit*), counter-rotation animasi spring, dock lengkung responsif di HP, dan animasi grid terarah.
 - `2026-12-21 (Revisi v3.2 — Hero Banner Typing Text Effect)`: Redesign Hero Landing Page bergaya clean modern dengan pendar cahaya radial di pojok kanan atas, komponen typing text effect otomatis bergantian (`HeroTypingText.tsx`), kursor berkedip (`cw-caret-blink`), serta integrasi CMS `landing_config.hero_typing_phrases` di Editor Landing Page Admin.
+- `2026-12-21 (Revisi v3.3 — Username Login & Pembaruan Kredensial Uji Coba)`: Dukungan input username singkat (`admin` -> `admin@cwcoffee.id`) atau email di `/login` & modal akun `/admin` (`src/lib/auth-identifier.ts`), serta pembaruan kredensial uji coba `admin` / `admin123` sesuai konfirmasi pemilik.

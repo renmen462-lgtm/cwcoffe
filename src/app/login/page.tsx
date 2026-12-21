@@ -4,8 +4,9 @@ import React, { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { motion } from 'framer-motion';
-import { Lock, Mail, ArrowLeft, LogIn, Clock } from 'lucide-react';
+import { Lock, User, ArrowLeft, LogIn, Clock } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { resolveStaffLoginEmail } from '@/lib/auth-identifier';
 import { BrandLogo } from '@/components/BrandLogo';
 import { useToast } from '@/components/ToastProvider';
 import { cwSound } from '@/lib/sound';
@@ -24,9 +25,14 @@ function LoginFormInner() {
     e.preventDefault();
     setLoading(true);
     try {
+      const resolvedEmail = resolveStaffLoginEmail(email);
+      if (!resolvedEmail) {
+        throw new Error('Masukkan username atau email yang valid.');
+      }
+
       const supabase = createClient();
       const { data, error } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
+        email: resolvedEmail,
         password,
       });
 
@@ -54,7 +60,7 @@ function LoginFormInner() {
       const msg =
         err instanceof Error
           ? err.message === 'Invalid login credentials'
-            ? 'Email atau password salah. Silakan coba lagi.'
+            ? 'Username/email atau password salah. Silakan coba lagi.'
             : err.message
           : 'Gagal masuk. Periksa koneksi Anda.';
       showToast(msg, 'error');
@@ -115,17 +121,18 @@ function LoginFormInner() {
                 htmlFor="login-email"
                 className="block text-xs font-semibold text-[#52627A] mb-1.5"
               >
-                Email Admin / Kasir
+                Username atau Email Admin / Kasir
               </label>
               <div className="relative">
-                <Mail className="w-4 h-4 text-[#52627A] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <User className="w-4 h-4 text-[#52627A] absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   id="login-email"
-                  type="email"
+                  type="text"
+                  autoComplete="username"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="admin@cwcoffee.id"
+                  placeholder="admin atau admin@cwcoffee.id"
                   className="w-full pl-10 pr-4 py-3 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-sm focus:outline-none focus:ring-2 focus:ring-[#D99B16]"
                 />
               </div>

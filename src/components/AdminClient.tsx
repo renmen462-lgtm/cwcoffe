@@ -55,6 +55,7 @@ import {
   StoreSettings,
 } from '@/types/database';
 import { formatJakartaDateTime, formatRupiah } from '@/lib/format';
+import { resolveStaffLoginEmail } from '@/lib/auth-identifier';
 import { BrandLogo } from '@/components/BrandLogo';
 import { ReceiptModal } from '@/components/ReceiptModal';
 import { AdminQrTablesPanel } from '@/components/AdminQrTablesPanel';
@@ -799,6 +800,11 @@ export function AdminClient({
     e.preventDefault();
     setSavingUser(true);
     try {
+      const normalizedEmail = resolveStaffLoginEmail(userFormEmail);
+      if (!normalizedEmail) {
+        throw new Error('Username atau email tidak valid.');
+      }
+
       if (editingUser) {
         const res = await fetch('/api/admin/users', {
           method: 'PATCH',
@@ -806,7 +812,7 @@ export function AdminClient({
           body: JSON.stringify({
             id: editingUser.id,
             name: userFormName.trim(),
-            email: userFormEmail.trim(),
+            email: normalizedEmail,
             role: userFormRole,
             ...(userFormPassword ? { password: userFormPassword } : {}),
           }),
@@ -826,7 +832,7 @@ export function AdminClient({
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             name: userFormName.trim(),
-            email: userFormEmail.trim(),
+            email: normalizedEmail,
             password: userFormPassword,
             role: userFormRole,
           }),
@@ -3338,14 +3344,14 @@ export function AdminClient({
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-[#52627A] mb-1">
-                    Email Login
+                    Username atau Email Login
                   </label>
                   <input
-                    type="email"
+                    type="text"
                     required
                     value={userFormEmail}
                     onChange={(e) => setUserFormEmail(e.target.value)}
-                    placeholder="kasir.malam@cwcoffee.id"
+                    placeholder="kasir.malam atau kasir@cwcoffee.id"
                     className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-sm"
                   />
                 </div>
