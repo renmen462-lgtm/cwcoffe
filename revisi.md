@@ -1,4 +1,3 @@
-# Rencana Revisi (Kosong)
+# revisi.md (Siap untuk Revisi Berikutnya)
 
-Semua revisi sebelumnya (v3.3 — Login Username Singkat `admin` & Kredensial Uji Coba) telah dikonfirmasi, diterapkan, diverifikasi, dan disinkronkan ke `prd.md`.
-Silakan tulis rencana revisi baru di sini apabila terdapat perubahan tambahan di masa mendatang.
+Semua rencana Revisi v3.4 (Catatan Keuangan Profesional, 4 Grafik Lengkap & Link Google Drive `lh3`) telah selesai diterapkan dan disinkronkan secara permanen ke bagian **Master Context (Zona Bawah)** di [prd.md](file:///c:/Users/admin/.gemini/pemasaran/prd.md).

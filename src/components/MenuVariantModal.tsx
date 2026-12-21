@@ -86,6 +86,7 @@ function VariantModalBody({
             src={menu.image_url}
             alt={menu.name}
             decoding="async"
+            referrerPolicy="no-referrer"
             className="w-16 h-16 rounded-xl object-cover shrink-0 border border-[#DCE4EE]"
           />
           <div className="flex-1 min-w-0">

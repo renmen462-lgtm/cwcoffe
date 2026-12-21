@@ -15,9 +15,10 @@ export async function GET(request: NextRequest) {
     const daysParam = Number.parseInt(searchParams.get('days') ?? '7', 10);
     const days = [1, 7, 30, 90].includes(daysParam) ? daysParam : 7;
 
-    const { data, error } = await supabase.rpc('get_cw_sales_analytics', {
-      p_days: days,
-    });
+    const { data, error } = await supabase.rpc(
+      'get_cw_comprehensive_analytics',
+      { p_days: days }
+    );
 
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 400 });

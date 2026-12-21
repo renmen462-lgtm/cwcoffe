@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { getAdminContext } from '@/lib/auth';
 import { getCachedStoreSettings, invalidateSettingsCache } from '@/lib/cache';
+import { normalizeProductImageUrl } from '@/lib/image-url';
 
 export async function GET(request: NextRequest) {
   try {
@@ -75,11 +76,42 @@ export async function PATCH(request: NextRequest) {
       updates.is_open_24h = Boolean(body.is_open_24h);
     }
 
+    if (body.qris_image_url !== undefined) {
+      if (body.qris_image_url === null || body.qris_image_url === '') {
+        updates.qris_image_url = null;
+      } else {
+        const res = normalizeProductImageUrl(String(body.qris_image_url));
+        if (res.error) {
+          return NextResponse.json({ error: res.error }, { status: 400 });
+        }
+        updates.qris_image_url = res.url;
+      }
+    }
+
     if (
       body.landing_config !== undefined &&
       typeof body.landing_config === 'object'
     ) {
-      updates.landing_config = body.landing_config;
+      const lc = { ...(body.landing_config as Record<string, unknown>) };
+      for (const slot of ['hero_image_url', 'hero_spotlight_url', 'story_image_url'] as const) {
+        if (typeof lc[slot] === 'string' && lc[slot]) {
+          const norm = normalizeProductImageUrl(String(lc[slot]));
+          if (!norm.error && norm.url) lc[slot] = norm.url;
+        }
+      }
+      if (Array.isArray(lc.gallery)) {
+        lc.gallery = lc.gallery.map((g) => {
+          if (g && typeof g === 'object' && typeof (g as Record<string, unknown>).src === 'string') {
+            const norm = normalizeProductImageUrl(String((g as Record<string, unknown>).src));
+            return {
+              ...(g as Record<string, unknown>),
+              src: !norm.error && norm.url ? norm.url : (g as Record<string, unknown>).src,
+            };
+          }
+          return g;
+        });
+      }
+      updates.landing_config = lc;
     }
 
     const { data, error } = await supabase

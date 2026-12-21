@@ -877,6 +877,7 @@ export function KasirClient({
                             alt={item.name}
                             loading="lazy"
                             decoding="async"
+                            referrerPolicy="no-referrer"
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                           />
                           {!item.is_available && (
@@ -1350,6 +1351,7 @@ export function KasirClient({
                     alt="QRIS CW Coffee"
                     loading="lazy"
                     decoding="async"
+                    referrerPolicy="no-referrer"
                     className="w-36 h-36 mx-auto rounded-xl object-contain bg-white p-1 border border-[#DCE4EE]"
                   />
                 ) : (

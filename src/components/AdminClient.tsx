@@ -36,11 +36,15 @@ import {
   BarChart3,
   QrCode,
   ChefHat,
+  Wallet,
+  ExternalLink,
 } from 'lucide-react';
 import {
   CashierShift,
   ContactMessageItem,
   DEFAULT_LANDING_CONFIG,
+  FinanceEntry,
+  FinanceEntryType,
   LandingConfig,
   MENU_CATEGORIES,
   MenuAddonOption,
@@ -56,10 +60,12 @@ import {
 } from '@/types/database';
 import { formatJakartaDateTime, formatRupiah } from '@/lib/format';
 import { resolveStaffLoginEmail } from '@/lib/auth-identifier';
+import { normalizeProductImageUrl } from '@/lib/image-url';
 import { BrandLogo } from '@/components/BrandLogo';
 import { ReceiptModal } from '@/components/ReceiptModal';
 import { AdminQrTablesPanel } from '@/components/AdminQrTablesPanel';
 import { AdminAnalyticsPanel } from '@/components/AdminAnalyticsPanel';
+import { AdminFinancePanel, FinanceSummary30d } from '@/components/AdminFinancePanel';
 import { useToast } from '@/components/ToastProvider';
 import { createClient } from '@/lib/supabase/client';
 import { cwSound } from '@/lib/sound';
@@ -101,6 +107,7 @@ const IMAGE_PRESETS = [
 
 type AdminTab =
   | 'menus'
+  | 'finance'
   | 'analytics'
   | 'qrmenu'
   | 'landing'
@@ -157,6 +164,7 @@ export function AdminClient({
   const [formImageUrl, setFormImageUrl] = useState(
     '/images/menu/kopi-susu-sahabat.webp'
   );
+  const [previewImgError, setPreviewImgError] = useState(false);
   const [formPopular, setFormPopular] = useState(false);
   const [formAvailable, setFormAvailable] = useState(true);
   const [formStockQty, setFormStockQty] = useState('');
@@ -239,6 +247,28 @@ export function AdminClient({
   const [analyticsDays, setAnalyticsDays] = useState(7);
   const [loadingAnalytics, setLoadingAnalytics] = useState(false);
   const analyticsLoadedRef = useRef(false);
+
+  // 8. FINANCE LEDGER STATE (Lazy-loaded on tab click/hover)
+  const [financeEntries, setFinanceEntries] = useState<FinanceEntry[]>([]);
+  const [financeTotal, setFinanceTotal] = useState(0);
+  const [financePage, setFinancePage] = useState(1);
+  const [financeTotalPages, setFinanceTotalPages] = useState(1);
+  const [financeSummary, setFinanceSummary] = useState<FinanceSummary30d | null>(null);
+  const [financeTypeFilter, setFinanceTypeFilter] = useState<'ALL' | FinanceEntryType>('ALL');
+  const [financeCategoryFilter, setFinanceCategoryFilter] = useState('ALL');
+  const [financeMonthFilter, setFinanceMonthFilter] = useState('');
+  const [financeSearchQuery, setFinanceSearchQuery] = useState('');
+  const [loadingFinance, setLoadingFinance] = useState(false);
+  const financeLoadedRef = useRef(false);
+  const financeSearchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (financeSearchTimerRef.current) {
+        clearTimeout(financeSearchTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -501,6 +531,113 @@ export function AdminClient({
     [analyticsDays, showToast]
   );
 
+  const fetchFinance = useCallback(
+    async (opts?: {
+      type?: 'ALL' | FinanceEntryType;
+      category?: string;
+      month?: string;
+      search?: string;
+      page?: number;
+    }) => {
+      const nextType = opts?.type ?? financeTypeFilter;
+      const nextCategory = opts?.category ?? financeCategoryFilter;
+      const nextMonth = opts?.month ?? financeMonthFilter;
+      const nextSearch = opts?.search ?? financeSearchQuery;
+      const nextPage = opts?.page ?? financePage;
+
+      financeLoadedRef.current = true;
+      setLoadingFinance(true);
+      try {
+        const params = new URLSearchParams({
+          type: nextType,
+          category: nextCategory,
+          month: nextMonth,
+          search: nextSearch.trim(),
+          page: String(nextPage),
+          limit: '15',
+        });
+        const res = await fetch(`/api/finance?${params.toString()}`);
+        const data = (await res.json()) as {
+          items?: FinanceEntry[];
+          total?: number;
+          page?: number;
+          totalPages?: number;
+          summary?: FinanceSummary30d;
+          error?: string;
+        };
+        if (!res.ok) {
+          throw new Error(data.error ?? 'Gagal memuat catatan keuangan.');
+        }
+        setFinanceEntries(data.items ?? []);
+        setFinanceTotal(data.total ?? 0);
+        setFinancePage(data.page ?? nextPage);
+        setFinanceTotalPages(data.totalPages ?? 1);
+        if (data.summary) {
+          setFinanceSummary(data.summary);
+        }
+      } catch (err) {
+        showToast(
+          err instanceof Error ? err.message : 'Gagal memuat catatan keuangan.',
+          'error'
+        );
+      } finally {
+        setLoadingFinance(false);
+      }
+    },
+    [
+      financeTypeFilter,
+      financeCategoryFilter,
+      financeMonthFilter,
+      financeSearchQuery,
+      financePage,
+      showToast,
+    ]
+  );
+
+  const handleFinanceFilterChange = (next: {
+    type?: 'ALL' | FinanceEntryType;
+    category?: string;
+    month?: string;
+    search?: string;
+    page?: number;
+  }) => {
+    const resolvedType = next.type ?? financeTypeFilter;
+    const resolvedCategory = next.category ?? financeCategoryFilter;
+    const resolvedMonth = next.month ?? financeMonthFilter;
+    const resolvedSearch = next.search ?? financeSearchQuery;
+    const resolvedPage = next.page ?? 1;
+
+    if (next.type !== undefined) setFinanceTypeFilter(next.type);
+    if (next.category !== undefined) setFinanceCategoryFilter(next.category);
+    if (next.month !== undefined) setFinanceMonthFilter(next.month);
+    if (next.search !== undefined) setFinanceSearchQuery(next.search);
+    setFinancePage(resolvedPage);
+
+    if (next.search !== undefined) {
+      if (financeSearchTimerRef.current) {
+        clearTimeout(financeSearchTimerRef.current);
+      }
+      financeSearchTimerRef.current = setTimeout(() => {
+        void fetchFinance({
+          type: resolvedType,
+          category: resolvedCategory,
+          month: resolvedMonth,
+          search: resolvedSearch,
+          page: 1,
+        });
+      }, 260);
+      return;
+    }
+
+    void fetchFinance({
+      type: resolvedType,
+      category: resolvedCategory,
+      month: resolvedMonth,
+      search: resolvedSearch,
+      page: resolvedPage,
+    });
+  };
+
   const warmTabData = (tabId: AdminTab) => {
     if (tabId === 'users' && !usersLoadedRef.current) {
       void fetchStaffUsers();
@@ -512,6 +649,8 @@ export function AdminClient({
       void fetchMessages();
     } else if (tabId === 'analytics' && !analyticsLoadedRef.current) {
       void fetchAnalytics(analyticsDays);
+    } else if (tabId === 'finance' && !financeLoadedRef.current) {
+      void fetchFinance();
     }
   };
 
@@ -537,6 +676,7 @@ export function AdminClient({
     setFormPrice('20000');
     setFormSortOrder('15');
     setFormImageUrl('/images/menu/kopi-susu-sahabat.webp');
+    setPreviewImgError(false);
     setFormPopular(false);
     setFormAvailable(true);
     setFormStockQty('');
@@ -553,6 +693,7 @@ export function AdminClient({
     setFormPrice(String(menu.price));
     setFormSortOrder(String(menu.sort_order ?? 10));
     setFormImageUrl(menu.image_url);
+    setPreviewImgError(false);
     setFormPopular(menu.is_popular);
     setFormAvailable(menu.is_available);
     setFormStockQty(menu.stock_qty === null || menu.stock_qty === undefined ? '' : String(menu.stock_qty));
@@ -569,6 +710,7 @@ export function AdminClient({
     setFormPrice(String(menu.price));
     setFormSortOrder(String((menu.sort_order ?? 10) + 1));
     setFormImageUrl(menu.image_url);
+    setPreviewImgError(false);
     setFormPopular(false);
     setFormAvailable(true);
     setFormStockQty(menu.stock_qty === null || menu.stock_qty === undefined ? '' : String(menu.stock_qty));
@@ -586,6 +728,7 @@ export function AdminClient({
     try {
       const url = await uploadFileToStorage(file, 'menus');
       setFormImageUrl(url);
+      setPreviewImgError(false);
       cwSound.play('cart');
       showToast('Gambar berhasil diunggah ke Supabase Storage Singapore!', 'success');
     } catch (err) {
@@ -604,6 +747,12 @@ export function AdminClient({
       return;
     }
 
+    const normalizedImg = normalizeProductImageUrl(formImageUrl);
+    if (normalizedImg.error) {
+      showToast(normalizedImg.error, 'error');
+      return;
+    }
+
     setSavingMenu(true);
     try {
       const trimmedStock = formStockQty.trim();
@@ -616,7 +765,7 @@ export function AdminClient({
         description: formDescription.trim(),
         price: Math.round(numericPrice),
         sort_order: Math.round(Number(formSortOrder) || 10),
-        image_url: formImageUrl.trim(),
+        image_url: normalizedImg.url,
         is_popular: formPopular,
         is_available: parsedStock === 0 ? false : formAvailable,
         stock_qty: parsedStock,
@@ -1219,7 +1368,8 @@ export function AdminClient({
         <div className="no-print flex items-center gap-2 overflow-x-auto bg-white p-2.5 rounded-2xl border border-[#DCE4EE] shadow-xs no-scrollbar">
           {[
             { id: 'menus' as const, label: 'Kelola Menu', icon: Coffee },
-            { id: 'analytics' as const, label: 'Analitik 24J', icon: BarChart3 },
+            { id: 'finance' as const, label: 'Keuangan', icon: Wallet },
+            { id: 'analytics' as const, label: 'Grafik & Analitik', icon: BarChart3 },
             { id: 'qrmenu' as const, label: 'QR Meja', icon: QrCode },
             { id: 'landing' as const, label: 'Editor Landing Page', icon: LayoutTemplate },
             { id: 'users' as const, label: 'Login & Akun Admin', icon: Users },
@@ -1372,6 +1522,7 @@ export function AdminClient({
                               alt={menu.name}
                               loading="lazy"
                               decoding="async"
+                              referrerPolicy="no-referrer"
                               className="w-12 h-12 rounded-xl object-cover shrink-0 border border-[#DCE4EE] bg-slate-100"
                             />
                             <div>
@@ -1567,6 +1718,45 @@ export function AdminClient({
                   </div>
                 </div>
               )}
+            </motion.section>
+          )}
+
+          {/* TAB: CATATAN KEUANGAN PROFESIONAL (UANG MASUK & KELUAR) */}
+          {activeTab === 'finance' && (
+            <motion.section
+              key="admin-finance"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.2 }}
+            >
+              <AdminFinancePanel
+                entries={financeEntries}
+                total={financeTotal}
+                page={financePage}
+                totalPages={financeTotalPages}
+                loading={loadingFinance}
+                summary={financeSummary}
+                filterType={financeTypeFilter}
+                filterCategory={financeCategoryFilter}
+                filterMonth={financeMonthFilter}
+                searchQuery={financeSearchQuery}
+                onFilterChange={handleFinanceFilterChange}
+                onRefresh={() => void fetchFinance()}
+                onCreated={() => {
+                  analyticsLoadedRef.current = false;
+                  void fetchFinance({ page: 1 });
+                }}
+                onDeleted={() => {
+                  analyticsLoadedRef.current = false;
+                  const nextPage =
+                    financeEntries.length <= 1 && financePage > 1
+                      ? financePage - 1
+                      : financePage;
+                  void fetchFinance({ page: nextPage });
+                }}
+                onUploadReceipt={(file) => uploadFileToStorage(file, 'finance')}
+              />
             </motion.section>
           )}
 
@@ -1774,6 +1964,7 @@ export function AdminClient({
                     <img
                       src={cms.hero_image_url}
                       alt="Hero Banner"
+                      referrerPolicy="no-referrer"
                       className="w-20 h-14 rounded-lg object-cover border border-[#DCE4EE]"
                     />
                     <div className="flex-1 space-y-1.5">
@@ -1801,6 +1992,7 @@ export function AdminClient({
                     <img
                       src={cms.hero_spotlight_url}
                       alt="Hero Spotlight"
+                      referrerPolicy="no-referrer"
                       className="w-20 h-14 rounded-lg object-cover border border-[#DCE4EE]"
                     />
                     <div className="flex-1 space-y-1.5">
@@ -1861,6 +2053,7 @@ export function AdminClient({
                     <img
                       src={cms.story_image_url}
                       alt="Story Image"
+                      referrerPolicy="no-referrer"
                       className="w-20 h-24 rounded-lg object-cover border border-[#DCE4EE]"
                     />
                     <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#0B2154] text-white text-xs font-semibold cursor-pointer">
@@ -1920,6 +2113,7 @@ export function AdminClient({
                         <img
                           src={g.src}
                           alt={g.title}
+                          referrerPolicy="no-referrer"
                           className="w-full h-full object-cover"
                         />
                         {cms.gallery.length > 1 && (
@@ -2938,38 +3132,90 @@ export function AdminClient({
                 onSubmit={handleSaveMenu}
                 className="p-6 space-y-4 max-h-[80vh] overflow-y-auto"
               >
-                <div className="flex items-center gap-4">
-                  <img
-                    src={formImageUrl || '/images/menu/kopi-susu-sahabat.webp'}
-                    alt="Preview menu"
-                    decoding="async"
-                    className="w-20 h-20 rounded-2xl object-cover border border-[#DCE4EE] shrink-0 bg-slate-100"
-                  />
-                  <div className="flex-1 space-y-2">
-                    <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#D99B16] hover:bg-[#B8820E] text-[#07163A] text-xs font-bold cursor-pointer">
-                      <Upload className="w-3.5 h-3.5" />
-                      <span>
-                        {uploadingImage
-                          ? 'Mengunggah ke Supabase...'
-                          : 'Upload Gambar Baru'}
-                      </span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={handleUploadMenuImage}
-                        disabled={uploadingImage}
-                        className="hidden"
-                      />
-                    </label>
-                    <input
-                      type="text"
-                      value={formImageUrl}
-                      onChange={(e) => setFormImageUrl(e.target.value)}
-                      placeholder="Atau tempel URL gambar..."
-                      className="w-full px-3 py-1.5 rounded-lg bg-[#F4F7FA] border border-[#DCE4EE] text-xs"
-                    />
-                  </div>
-                </div>
+                {(() => {
+                  const drivePreview = normalizeProductImageUrl(formImageUrl);
+                  return (
+                    <div className="space-y-2.5">
+                      <div className="flex items-start gap-4">
+                        <div className="relative w-20 h-20 rounded-2xl overflow-hidden border border-[#DCE4EE] shrink-0 bg-slate-100">
+                          <img
+                            src={drivePreview.url || '/images/menu/kopi-susu-sahabat.webp'}
+                            alt="Preview menu"
+                            decoding="async"
+                            referrerPolicy="no-referrer"
+                            onLoad={() => setPreviewImgError(false)}
+                            onError={() => setPreviewImgError(true)}
+                            className="w-full h-full object-cover"
+                          />
+                        </div>
+                        <div className="flex-1 space-y-2 min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#D99B16] hover:bg-[#B8820E] text-[#07163A] text-xs font-bold cursor-pointer">
+                              <Upload className="w-3.5 h-3.5" />
+                              <span>
+                                {uploadingImage
+                                  ? 'Mengunggah ke Supabase...'
+                                  : 'Upload Gambar Baru'}
+                              </span>
+                              <input
+                                type="file"
+                                accept="image/*"
+                                onChange={handleUploadMenuImage}
+                                disabled={uploadingImage}
+                                className="hidden"
+                              />
+                            </label>
+                            {drivePreview.isGoogleDrive && drivePreview.url && (
+                              <a
+                                href={drivePreview.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-bold hover:bg-emerald-100"
+                              >
+                                <ExternalLink className="w-3 h-3" />
+                                Uji Link lh3
+                              </a>
+                            )}
+                          </div>
+                          <input
+                            type="text"
+                            value={formImageUrl}
+                            onChange={(e) => {
+                              const raw = e.target.value;
+                              const converted = normalizeProductImageUrl(raw);
+                              setPreviewImgError(false);
+                              if (converted.convertedFromDrive && converted.url) {
+                                setFormImageUrl(converted.url);
+                                showToast(
+                                  'Link Google Drive otomatis dikonversi ke format lh3 agar gambar tetap utuh!',
+                                  'info'
+                                );
+                              } else {
+                                setFormImageUrl(raw);
+                              }
+                            }}
+                            placeholder="Tempel link Google Drive (/file/d/.../view) atau URL lh3 / gambar..."
+                            className="w-full px-3 py-1.5 rounded-lg bg-[#F4F7FA] border border-[#DCE4EE] text-xs"
+                          />
+                        </div>
+                      </div>
+
+                      {drivePreview.isGoogleDrive && !previewImgError && (
+                        <div className="px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-800 flex items-center justify-between gap-2">
+                          <span>
+                            Link Google Drive memakai format CDN <code className="font-mono font-bold">lh3.googleusercontent.com/d/...=w1200</code> agar rasio &amp; resolusi gambar tetap utuh.
+                          </span>
+                        </div>
+                      )}
+
+                      {previewImgError && (
+                        <div className="px-3 py-2 rounded-xl bg-amber-50 border border-amber-300 text-[11px] text-amber-900">
+                          Preview gambar gagal dimuat. Jika memakai Google Drive, pastikan sharing file diset ke <strong>&quot;Anyone with the link / Siapa saja yang memiliki link&quot; (Viewer)</strong>.
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 <div>
                   <p className="text-[11px] font-semibold text-[#52627A] mb-1.5">
@@ -2980,7 +3226,10 @@ export function AdminClient({
                       <button
                         key={p.url}
                         type="button"
-                        onClick={() => setFormImageUrl(p.url)}
+                        onClick={() => {
+                          setFormImageUrl(p.url);
+                          setPreviewImgError(false);
+                        }}
                         className={`px-2.5 py-1 rounded-lg text-[11px] border cursor-pointer ${
                           formImageUrl === p.url
                             ? 'bg-[#0B2154] text-white border-[#0B2154]'

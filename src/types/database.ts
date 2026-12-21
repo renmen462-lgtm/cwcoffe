@@ -44,14 +44,64 @@ export interface OrderItem {
   line_total: number;
 }
 
+export type FinanceEntryType = 'INCOME' | 'EXPENSE';
+
+export interface FinanceEntry {
+  id: number;
+  entry_code: string;
+  entry_type: FinanceEntryType;
+  category: string;
+  title: string;
+  amount: number;
+  payment_method: 'TUNAI' | 'QRIS' | 'TRANSFER';
+  entry_date: string;
+  receipt_url: string | null;
+  notes: string | null;
+  created_by: string | null;
+  created_at: string;
+}
+
+export const FINANCE_INCOME_CATEGORIES = [
+  'Modal / Suntikan Dana',
+  'Pendapatan Event / Sewa Tempat',
+  'Penjualan Grosir / Biji Kopi',
+  'Titipan / Lainnya',
+] as const;
+
+export const FINANCE_EXPENSE_CATEGORIES = [
+  'Bahan Baku Kopi & Susu',
+  'Bahan Pastry & Makanan',
+  'Gaji & Lembur Staf 24J',
+  'Listrik, Air & Internet',
+  'Kemasan, Cup & Sedotan',
+  'Sewa & Perawatan Mesin',
+  'Operasional & Lainnya',
+] as const;
+
 export interface SalesAnalyticsData {
   totals: {
     days: number;
+    posRevenue: number;
+    manualIncome: number;
+    totalIncome: number;
+    totalExpense: number;
+    netCashflow: number;
     totalRevenue: number;
     paidOrders: number;
     avgOrderValue: number;
     pendingOrders: number;
+    financeEntriesCount: number;
   };
+  dailySeries: {
+    date: string;
+    label: string;
+    posRevenue: number;
+    manualIncome: number;
+    totalIncome: number;
+    totalExpense: number;
+    netCashflow: number;
+    ordersCount: number;
+  }[];
   hourly: {
     hour: number;
     label: string;
@@ -60,14 +110,40 @@ export interface SalesAnalyticsData {
   }[];
   topMenus: {
     menuName: string;
+    category: string;
     qtySold: number;
     revenue: number;
+    sharePct: number;
   }[];
   paymentMethods: {
     method: string;
     ordersCount: number;
     revenue: number;
   }[];
+  customerMetrics: {
+    serviceSplit: {
+      segment: string;
+      ordersCount: number;
+      revenue: number;
+    }[];
+    topCustomers: {
+      customerName: string;
+      ordersCount: number;
+      totalSpent: number;
+    }[];
+  };
+  financeBreakdown: {
+    expenseCategories: {
+      category: string;
+      totalAmount: number;
+      entryCount: number;
+    }[];
+    incomeCategories: {
+      category: string;
+      totalAmount: number;
+      entryCount: number;
+    }[];
+  };
 }
 
 export type PrepStatus = 'QUEUED' | 'PREPARING' | 'READY';

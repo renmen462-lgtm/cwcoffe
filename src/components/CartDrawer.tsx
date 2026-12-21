@@ -234,6 +234,7 @@ export function CartDrawer({
                           <img
                             src={entry.menu.image_url}
                             alt={entry.menu.name}
+                            referrerPolicy="no-referrer"
                             className="w-14 h-14 rounded-lg object-cover shrink-0 bg-slate-100"
                           />
                           <div className="flex-1 min-w-0">

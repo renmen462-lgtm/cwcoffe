@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminContext } from '@/lib/auth';
 import { invalidateMenuCache } from '@/lib/cache';
+import { normalizeProductImageUrl } from '@/lib/image-url';
 import {
   parseNullableStock,
   sanitizeAddons,
@@ -72,7 +73,14 @@ export async function PATCH(
       if (!img) {
         return NextResponse.json({ error: 'URL gambar tidak boleh kosong.' }, { status: 400 });
       }
-      updates.image_url = img;
+      const normalizedImg = normalizeProductImageUrl(img);
+      if (normalizedImg.error || !normalizedImg.url) {
+        return NextResponse.json(
+          { error: normalizedImg.error ?? 'URL gambar tidak valid.' },
+          { status: 400 }
+        );
+      }
+      updates.image_url = normalizedImg.url;
     }
 
     if (body.is_popular !== undefined) {

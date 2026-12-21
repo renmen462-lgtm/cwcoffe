@@ -769,6 +769,7 @@ export function LandingClient({
             alt={settings.store_name}
             decoding="async"
             fetchPriority="high"
+            referrerPolicy="no-referrer"
             className="w-full h-full object-cover object-center opacity-28 scale-105"
           />
           <div className="absolute inset-0 bg-gradient-to-br from-[#061230] via-[#0B2154]/88 to-[#07163A]/92" />
@@ -877,6 +878,7 @@ export function LandingClient({
                   alt="Signature Drinks CW Coffee"
                   decoding="async"
                   fetchPriority="high"
+                  referrerPolicy="no-referrer"
                   className="w-full aspect-[4/3] object-cover object-center"
                 />
                 <div className="p-4 flex items-center justify-between bg-[#07163A]/90 border-t border-white/10">
@@ -971,6 +973,7 @@ export function LandingClient({
                     alt={item.name}
                     loading="lazy"
                     decoding="async"
+                    referrerPolicy="no-referrer"
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                   />
                   <span className="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full bg-[#0B2154]/90 text-[#F3C969] text-[10px] font-bold tracking-wide">
@@ -1107,6 +1110,7 @@ export function LandingClient({
                           alt={item.name}
                           loading="lazy"
                           decoding="async"
+                          referrerPolicy="no-referrer"
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                         />
                         {!item.is_available && (
@@ -1365,6 +1369,7 @@ export function LandingClient({
                       alt={cms.story_title}
                       loading="lazy"
                       decoding="async"
+                      referrerPolicy="no-referrer"
                       className="w-full h-auto object-cover"
                     />
                   </div>
@@ -1472,6 +1477,7 @@ export function LandingClient({
                           alt={card.title}
                           loading="lazy"
                           decoding="async"
+                          referrerPolicy="no-referrer"
                           className="w-full h-full object-cover hover:scale-105 transition-transform duration-500"
                         />
                       </div>

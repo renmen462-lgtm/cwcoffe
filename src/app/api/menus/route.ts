@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import { getAdminContext } from '@/lib/auth';
 import { slugifyMenuName } from '@/lib/format';
 import { getCachedMenusPage, invalidateMenuCache } from '@/lib/cache';
+import { normalizeProductImageUrl } from '@/lib/image-url';
 import {
   parseNullableStock,
   sanitizeAddons,
@@ -107,9 +108,17 @@ export async function POST(request: NextRequest) {
     const category = String(body.category ?? 'Coffee').trim();
     const description = String(body.description ?? '').trim();
     const price = Number(body.price);
-    const image_url = String(
+    const rawImageUrl = String(
       body.image_url ?? '/images/menu/kopi-susu-sahabat.webp'
     ).trim();
+    const normalizedImg = normalizeProductImageUrl(rawImageUrl);
+    if (normalizedImg.error || !normalizedImg.url) {
+      return NextResponse.json(
+        { error: normalizedImg.error ?? 'URL gambar tidak valid.' },
+        { status: 400 }
+      );
+    }
+    const image_url = normalizedImg.url;
     const is_popular = Boolean(body.is_popular);
     const is_available =
       body.is_available === undefined ? true : Boolean(body.is_available);
