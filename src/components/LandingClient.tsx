@@ -24,6 +24,7 @@ import {
   ShieldCheck,
   Store,
   Send,
+  Building2,
 } from 'lucide-react';
 import {
   MENU_CATEGORIES,
@@ -52,26 +53,26 @@ interface LandingClientProps {
   isAdmin: boolean;
 }
 
-const CANVA_SHOWCASE = [
+const BRAND_GALLERY = [
   {
-    src: '/images/canva/promo-1.png',
-    title: 'Artisan Caffè Latte & Espresso',
-    subtitle: 'Craftsmanship in every pour — seduh segar 24 jam',
+    src: '/images/brand/cw-outlet-courtyard.jpg',
+    title: 'CW Coffee & Eatery Courtyard',
+    tag: 'Outlet Resmi',
   },
   {
-    src: '/images/canva/promo-2.png',
-    title: 'Bold Americano & Cold Brew',
-    subtitle: 'Teman produktif begadang dan shift malam',
+    src: '/images/brand/cw-outlet-brick.jpg',
+    title: 'Fasad Modern & Teras Bata',
+    tag: 'Open 24 Hours',
   },
   {
-    src: '/images/canva/promo-3.png',
-    title: 'Signature Caramel Macchiato',
-    subtitle: 'Lapisan espresso, susu lembut & karamel keemasan',
+    src: '/images/brand/cw-outlet-sky.jpg',
+    title: 'CW Coffee Storefront',
+    tag: '#SemangatTiadaBatas',
   },
   {
-    src: '/images/canva/promo-4.png',
-    title: 'Chocolate Croissant & Café Story',
-    subtitle: 'Dipanggang hangat menemani setiap obrolan',
+    src: '/images/brand/cw-drinks-lineup.jpg',
+    title: 'Signature Cold Lineup CW',
+    tag: 'CWClub Favorites',
   },
 ];
 
@@ -103,26 +104,26 @@ export function LandingClient({
     return () => clearInterval(timer);
   }, []);
 
-  // Navigation & mobile drawer state
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
   const [cart, setCart] = useState<CartEntry[]>([]);
   const [receiptOrder, setReceiptOrder] = useState<OrderRecord | null>(null);
 
-  // Menu category + search + pagination + client-side in-memory cache
+  // Menu category + search + pagination + client-side cache
   const [activeCategory, setActiveCategory] = useState<MenuCategoryFilter>('All');
   const [searchInput, setSearchInput] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [page, setPage] = useState(1);
   const [menus, setMenus] = useState<MenuItem[]>(initialMenus);
   const [totalMenus, setTotalMenus] = useState(initialTotal);
-  const [totalPages, setTotalPages] = useState(Math.max(1, Math.ceil(initialTotal / 8)));
+  const [totalPages, setTotalPages] = useState(
+    Math.max(1, Math.ceil(initialTotal / 8))
+  );
   const [loadingMenu, setLoadingMenu] = useState(false);
 
-  // Canva showcase carousel active card
-  const [canvaIdx, setCanvaIdx] = useState(0);
+  const [galleryIdx, setGalleryIdx] = useState(0);
 
-  // Contact & Coffee Club form state
+  // Contact & CWClub form state
   const [contactName, setContactName] = useState('');
   const [contactEmail, setContactEmail] = useState('');
   const [contactMessage, setContactMessage] = useState('');
@@ -224,7 +225,7 @@ export function LandingClient({
   const handleRefreshMenus = () => {
     menuCacheRef.current.clear();
     void fetchMenus(activeCategory, debouncedSearch, page, true);
-    showToast('Daftar menu diperbarui dari database.', 'info');
+    showToast('Daftar menu diperbarui dari Supabase.', 'info');
   };
 
   const addToCart = (menu: MenuItem) => {
@@ -276,7 +277,7 @@ export function LandingClient({
       });
       const data = (await res.json()) as { error?: string };
       if (!res.ok) throw new Error(data.error ?? 'Gagal mengirim pesan.');
-      showToast('Pesan & reservasi Anda sudah terkirim ke tim CW Coffee!', 'success');
+      showToast('Pesan & reservasi meja terkirim ke tim CW Coffee!', 'success');
       setContactName('');
       setContactEmail('');
       setContactMessage('');
@@ -295,15 +296,15 @@ export function LandingClient({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          name: 'Coffee Club Subscriber',
+          name: 'CWClub Subscriber',
           email: clubEmail,
-          message: 'Bergabung ke CW Coffee Club untuk promo 24 jam.',
+          message: 'Bergabung ke CWClub untuk promo Tunjangan Produktif & info 24 jam.',
           kind: 'club',
         }),
       });
       const data = (await res.json()) as { error?: string };
-      if (!res.ok) throw new Error(data.error ?? 'Gagal mendaftar Coffee Club.');
-      showToast('Selamat! Anda resmi bergabung di CW Coffee Club.', 'success');
+      if (!res.ok) throw new Error(data.error ?? 'Gagal mendaftar CWClub.');
+      showToast('Selamat! Anda resmi bergabung di CWClub.', 'success');
       setClubEmail('');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Gagal mendaftar.', 'error');
@@ -313,40 +314,37 @@ export function LandingClient({
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FBF7F2] text-[#23150E]">
-      {/* Sticky Top Navbar — Espresso Dark */}
-      <header className="sticky top-0 z-40 bg-[#23150E]/95 backdrop-blur-md border-b border-[#9E6B43]/25 text-[#FBF7F2]">
+    <div className="min-h-screen flex flex-col bg-[#F4F7FA] text-[#0B2154]">
+      {/* Sticky Top Navbar — Official CW Coffee Deep Navy */}
+      <header className="sticky top-0 z-40 bg-[#0B2154]/95 backdrop-blur-md border-b border-[#D99B16]/30 text-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
           <Link href="/" className="shrink-0">
             <BrandLogo light />
           </Link>
 
-          {/* Desktop Navigation */}
-          <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-[#EFE6DB]">
-            <a href="#home" className="hover:text-[#D9A273] transition-colors">
+          <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-200">
+            <a href="#home" className="hover:text-[#F3C969] transition-colors">
               Home
             </a>
-            <a href="#menu" className="hover:text-[#D9A273] transition-colors">
+            <a href="#menu" className="hover:text-[#F3C969] transition-colors">
               Menu
             </a>
-            <a href="#story" className="hover:text-[#D9A273] transition-colors">
-              Our Story
+            <a href="#story" className="hover:text-[#F3C969] transition-colors">
+              Tunjangan Produktif
             </a>
-            <a href="#galeri" className="hover:text-[#D9A273] transition-colors">
-              Canva Gallery
+            <a href="#galeri" className="hover:text-[#F3C969] transition-colors">
+              Outlet & Galeri
             </a>
-            <a href="#contact" className="hover:text-[#D9A273] transition-colors">
+            <a href="#contact" className="hover:text-[#F3C969] transition-colors">
               Contact
             </a>
           </nav>
 
-          {/* Right Actions */}
           <div className="flex items-center gap-2 sm:gap-3">
-            {/* Open 24h Badge */}
-            <div className="hidden lg:inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#3D271C] border border-[#9E6B43]/40 text-xs">
+            <div className="hidden lg:inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#07163A] border border-[#D99B16]/40 text-xs">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-              <span className="font-semibold text-[#FBF7F2]">OPEN 24H</span>
-              <span className="font-mono text-[#D6B99B]">{jakartaClock} WIB</span>
+              <span className="font-semibold text-white">OPEN 24H</span>
+              <span className="font-mono text-[#F3C969]">{jakartaClock} WIB</span>
             </div>
 
             <a
@@ -354,67 +352,62 @@ export function LandingClient({
               className="hidden sm:inline-flex p-2 rounded-full hover:bg-white/10 transition-colors"
               aria-label="Cari Menu"
             >
-              <Search className="w-4 h-4 text-[#EFE6DB]" />
+              <Search className="w-4 h-4 text-slate-200" />
             </a>
 
-            {/* Cart Button */}
             <button
               type="button"
               onClick={() => setCartOpen(true)}
-              className="relative inline-flex items-center justify-center p-2.5 rounded-full bg-[#3D271C] hover:bg-[#4F3325] border border-[#9E6B43]/40 transition-colors cursor-pointer"
+              className="relative inline-flex items-center justify-center p-2.5 rounded-full bg-[#07163A] hover:bg-[#133275] border border-[#D99B16]/50 transition-colors cursor-pointer"
               aria-label="Buka Keranjang Pesanan"
             >
-              <ShoppingCart className="w-4 h-4 text-[#FBF7F2]" />
+              <ShoppingCart className="w-4 h-4 text-white" />
               {totalCartItems > 0 && (
                 <motion.span
                   key={totalCartItems}
                   initial={{ scale: 0.6 }}
                   animate={{ scale: 1 }}
-                  className="absolute -top-1 -right-1 min-w-5 h-5 px-1 rounded-full bg-[#9E6B43] text-white text-[11px] font-bold flex items-center justify-center shadow-sm"
+                  className="absolute -top-1 -right-1 min-w-5 h-5 px-1 rounded-full bg-[#D99B16] text-[#07163A] text-[11px] font-bold flex items-center justify-center shadow-sm"
                 >
                   {totalCartItems}
                 </motion.span>
               )}
             </button>
 
-            {/* Cashier / Admin Route */}
             <Link
               href={isAdmin ? '/kasir' : '/login'}
-              className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-[#9E6B43]/50 text-xs font-semibold text-[#FBF7F2] hover:bg-white/10 transition-colors"
+              className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-white/25 text-xs font-semibold text-white hover:bg-white/10 transition-colors"
             >
               {isAdmin ? (
                 <>
-                  <Store className="w-3.5 h-3.5 text-[#D9A273]" />
+                  <Store className="w-3.5 h-3.5 text-[#F3C969]" />
                   <span>Kasir POS</span>
                 </>
               ) : (
                 <>
-                  <ShieldCheck className="w-3.5 h-3.5 text-[#D9A273]" />
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#F3C969]" />
                   <span>Login Admin</span>
                 </>
               )}
             </Link>
 
-            {isAdmin && (
+            {isAdmin ? (
               <Link
                 href="/admin"
-                className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#9E6B43] hover:bg-[#835533] text-white text-xs font-semibold transition-colors shadow-sm"
+                className="hidden sm:inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#D99B16] hover:bg-[#B8820E] text-[#07163A] text-xs font-bold transition-colors shadow-sm"
               >
                 Admin
               </Link>
-            )}
-
-            {!isAdmin && (
+            ) : (
               <button
                 type="button"
                 onClick={() => setCartOpen(true)}
-                className="hidden sm:inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#9E6B43] hover:bg-[#835533] text-white text-xs font-semibold transition-colors cursor-pointer shadow-sm"
+                className="hidden sm:inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#D99B16] hover:bg-[#B8820E] text-[#07163A] text-xs font-bold transition-colors cursor-pointer shadow-sm"
               >
                 Order Now
               </button>
             )}
 
-            {/* Mobile Overflow Menu Button */}
             <button
               type="button"
               onClick={() => setMobileMenuOpen((v) => !v)}
@@ -430,7 +423,7 @@ export function LandingClient({
           </div>
         </div>
 
-        {/* Mobile Dropdown Drawer */}
+        {/* Mobile Dropdown Menu */}
         <AnimatePresence>
           {mobileMenuOpen && (
             <motion.div
@@ -438,15 +431,15 @@ export function LandingClient({
               animate={{ height: 'auto', opacity: 1 }}
               exit={{ height: 0, opacity: 0 }}
               transition={{ duration: 0.2 }}
-              className="md:hidden overflow-hidden bg-[#2B1B12] border-t border-[#9E6B43]/25"
+              className="md:hidden overflow-hidden bg-[#07163A] border-t border-white/10"
             >
               <div className="px-4 py-4 space-y-2 text-sm">
-                <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-[#3D271C] text-xs mb-2">
+                <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-[#0B2154] text-xs mb-2">
                   <span className="inline-flex items-center gap-2 font-semibold text-emerald-300">
                     <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
                     Buka 24 Jam Penuh
                   </span>
-                  <span className="font-mono text-[#D6B99B]">{jakartaClock} WIB</span>
+                  <span className="font-mono text-[#F3C969]">{jakartaClock} WIB</span>
                 </div>
                 <a
                   href="#home"
@@ -467,33 +460,33 @@ export function LandingClient({
                   onClick={() => setMobileMenuOpen(false)}
                   className="block px-3 py-2 rounded-lg hover:bg-white/10"
                 >
-                  Our Story
+                  Tunjangan Produktif & Cerita
                 </a>
                 <a
                   href="#galeri"
                   onClick={() => setMobileMenuOpen(false)}
                   className="block px-3 py-2 rounded-lg hover:bg-white/10"
                 >
-                  Canva Gallery
+                  Outlet & Galeri
                 </a>
                 <a
                   href="#contact"
                   onClick={() => setMobileMenuOpen(false)}
                   className="block px-3 py-2 rounded-lg hover:bg-white/10"
                 >
-                  Contact & Lokasi
+                  Contact & Reservasi
                 </a>
                 <div className="pt-2 border-t border-white/10 flex flex-col gap-2">
                   <Link
                     href={isAdmin ? '/kasir' : '/login'}
-                    className="w-full py-2.5 px-4 rounded-xl bg-[#9E6B43] text-white font-semibold text-center"
+                    className="w-full py-2.5 px-4 rounded-xl bg-[#D99B16] text-[#07163A] font-bold text-center"
                   >
                     {isAdmin ? 'Buka Kasir POS' : 'Login Admin / Kasir'}
                   </Link>
                   {isAdmin && (
                     <Link
                       href="/admin"
-                      className="w-full py-2.5 px-4 rounded-xl border border-[#9E6B43]/50 text-[#FBF7F2] font-semibold text-center"
+                      className="w-full py-2.5 px-4 rounded-xl border border-white/25 text-white font-semibold text-center"
                     >
                       Dashboard Admin
                     </Link>
@@ -505,56 +498,56 @@ export function LandingClient({
         </AnimatePresence>
       </header>
 
-      {/* HERO BANNER — Inspired directly by uploaded mockup + Canva Hero Artwork */}
+      {/* HERO SECTION — CW Coffee Official Navy + Gold + Real Outlet & Canva Backdrop */}
       <section
         id="home"
-        className="relative overflow-hidden bg-[#1D110B] text-[#FBF7F2]"
+        className="relative overflow-hidden bg-[#07163A] text-white"
       >
         <div className="absolute inset-0">
           <img
-            src="/images/canva/hero-banner.png"
-            alt="CW Coffee Hero Banner — Canva Design"
-            className="w-full h-full object-cover object-center opacity-55 scale-105"
+            src="/images/canva/hero-navy.png"
+            alt="CW Coffee & Eatery Hero Banner"
+            className="w-full h-full object-cover object-center opacity-50 scale-105"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#1D110B] via-[#1D110B]/85 to-[#1D110B]/40" />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#1D110B] via-transparent to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#07163A] via-[#0B2154]/88 to-[#0B2154]/45" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#07163A] via-transparent to-transparent" />
         </div>
 
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-24 lg:py-28">
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20 lg:py-24">
           <div className="grid lg:grid-cols-12 gap-10 items-center">
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.55 }}
+              transition={{ duration: 0.5 }}
               className="lg:col-span-7 space-y-6"
             >
               <div className="inline-flex flex-wrap items-center gap-2.5">
-                <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-950/75 border border-emerald-400/40 text-emerald-200 text-xs font-semibold tracking-wide">
+                <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-950/80 border border-emerald-400/40 text-emerald-200 text-xs font-semibold">
                   <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
                   {settings.operating_hours_label}
                 </span>
-                <span className="text-xs uppercase tracking-[0.22em] text-[#D9A273] font-semibold">
-                  CW COFFEE • PREMIUM COFFEE & FRESH PASTRY
+                <span className="px-3 py-1 rounded-full bg-[#D99B16]/20 border border-[#D99B16]/50 text-[#F3C969] text-xs font-bold tracking-wide">
+                  #SemangatTiadaBatas
                 </span>
               </div>
 
               <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-bold leading-[1.08] tracking-tight text-white">
                 Good Coffee
                 <br />
-                Better Days
+                <span className="text-[#F3C969]">Better Productivity</span>
               </h1>
 
-              <p className="text-sm sm:text-base text-[#E5D7C8] max-w-xl leading-relaxed">
-                Di <strong className="text-white">{settings.store_name}</strong>, kami
-                menghadirkan seduhan espresso artisan, pastry panggang hangat, dan
-                ruang nyaman yang siap melayani Anda <strong>24 jam non-stop</strong>{' '}
-                — dari kopi pagi hingga begadang malam.
+              <p className="text-sm sm:text-base text-slate-200 max-w-xl leading-relaxed">
+                Selamat datang di <strong className="text-white">{settings.store_name}</strong>.
+                Tempat ngopi nyaman, sajian makan lengkap, dan menu{' '}
+                <strong className="text-[#F3C969]">Tunjangan Produktif</strong>{' '}
+                yang siap menemani fokus Anda <strong>24 jam non-stop</strong>.
               </p>
 
               <div className="flex flex-wrap items-center gap-3 pt-1">
                 <a
                   href="#menu"
-                  className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-[#9E6B43] hover:bg-[#835533] text-white text-sm font-semibold shadow-lg transition-all hover:-translate-y-0.5"
+                  className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-[#D99B16] hover:bg-[#B8820E] text-[#07163A] text-sm font-bold shadow-lg transition-all hover:-translate-y-0.5"
                 >
                   <span>Explore Our Menu</span>
                   <ArrowRight className="w-4 h-4" />
@@ -562,39 +555,45 @@ export function LandingClient({
                 <button
                   type="button"
                   onClick={() => setCartOpen(true)}
-                  className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full border border-[#D6B99B]/50 bg-[#23150E]/60 hover:bg-[#3D271C] text-[#FBF7F2] text-sm font-semibold transition-all cursor-pointer"
+                  className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full border border-white/35 bg-[#0B2154]/60 hover:bg-[#133275] text-white text-sm font-semibold transition-all cursor-pointer"
                 >
-                  <ShoppingCart className="w-4 h-4 text-[#D9A273]" />
+                  <ShoppingCart className="w-4 h-4 text-[#F3C969]" />
                   <span>Pesan Sekarang ({totalCartItems})</span>
                 </button>
               </div>
             </motion.div>
 
-            {/* Right Visual Showcase Card (Canva Design Spotlight) */}
+            {/* Right Visual Showcase — Real CW Coffee Drinks & Outlet */}
             <motion.div
               initial={{ opacity: 0, scale: 0.96 }}
               animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.6, delay: 0.1 }}
-              className="lg:col-span-5 hidden sm:block"
+              transition={{ duration: 0.55, delay: 0.1 }}
+              className="lg:col-span-5"
             >
-              <div className="relative rounded-2xl overflow-hidden border border-[#9E6B43]/40 shadow-2xl bg-[#23150E]">
+              <div className="relative rounded-3xl overflow-hidden border border-[#D99B16]/45 shadow-2xl bg-[#0B2154]">
                 <img
-                  src="/images/canva/hero-banner.png"
-                  alt="Desain Visual Canva CW Coffee"
-                  className="w-full aspect-video object-cover"
+                  src="/images/brand/cw-drinks-lineup.jpg"
+                  alt="Signature Drinks CW Coffee"
+                  className="w-full aspect-[4/3] object-cover object-center"
                 />
-                <div className="p-4 flex items-center justify-between bg-[#23150E]/95 border-t border-[#9E6B43]/30">
-                  <div>
-                    <p className="text-xs font-semibold text-[#D9A273] flex items-center gap-1.5">
-                      <Sparkles className="w-3.5 h-3.5" />
-                      Canva Brand Visual
-                    </p>
-                    <p className="text-sm font-medium text-[#FBF7F2] mt-0.5">
-                      CW Coffee • Open 24 Hours
-                    </p>
+                <div className="p-4 flex items-center justify-between bg-[#07163A]/95 border-t border-white/10">
+                  <div className="flex items-center gap-3">
+                    <img
+                      src="/images/brand/cw-logo.png"
+                      alt="Logo CW Coffee"
+                      className="w-9 h-9 rounded-lg object-cover border border-[#D99B16]/40"
+                    />
+                    <div>
+                      <p className="text-xs font-bold text-[#F3C969]">
+                        @cwcoffee.id • CWClub
+                      </p>
+                      <p className="text-xs text-slate-200">
+                        Coffee & Eatery • Open 24 Hours
+                      </p>
+                    </div>
                   </div>
-                  <span className="font-mono text-xs px-2.5 py-1 rounded-lg bg-[#3D271C] text-[#D6B99B]">
-                    {jakartaClock} WIB
+                  <span className="font-mono text-xs px-2.5 py-1 rounded-lg bg-[#0B2154] text-[#F3C969] border border-[#D99B16]/30">
+                    {jakartaClock}
                   </span>
                 </div>
               </div>
@@ -604,42 +603,42 @@ export function LandingClient({
       </section>
 
       {/* 4 PILLARS STRIP */}
-      <section className="bg-white border-b border-[#E6D9CB]">
+      <section className="bg-white border-b border-[#DCE4EE]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
             {[
               {
                 icon: Clock,
                 title: 'Open 24 Hours',
-                desc: 'Melayani tanpa henti Senin sampai Minggu, pagi hingga dini hari.',
+                desc: 'Selalu buka 24 jam penuh untuk shift pagi, lembur malam, dan akhir pekan.',
               },
               {
                 icon: Coffee,
-                title: 'Premium Quality',
-                desc: 'Biji kopi pilihan diseduh fresh sesuai pesanan setiap waktu.',
+                title: 'Menu Mulai 12K',
+                desc: 'Hadir dengan paket Tunjangan Produktif yang ramah di kantong tiap hari.',
               },
               {
-                icon: Users,
-                title: 'Cozy Atmosphere',
-                desc: 'Wi-Fi kencang, colokan di tiap meja, nyaman untuk kerja & santai.',
+                icon: Building2,
+                title: 'Cozy Indoor & Courtyard',
+                desc: 'Area duduk luas indoor ber-AC maupun outdoor dengan Wi-Fi & colokan.',
               },
               {
                 icon: CreditCard,
-                title: 'Fast POS Payment',
-                desc: 'Terima pembayaran Tunai, QRIS, maupun Transfer instan di kasir.',
+                title: 'Fast Cash & Cashless POS',
+                desc: 'Mendukung pembayaran Tunai, QRIS, maupun Transfer langsung di kasir.',
               },
             ].map((item) => (
               <div
                 key={item.title}
-                className="flex flex-col items-center text-center p-4 rounded-2xl hover:bg-[#FBF7F2] transition-colors"
+                className="flex flex-col items-center text-center p-4 rounded-2xl hover:bg-[#F4F7FA] transition-colors"
               >
-                <div className="w-11 h-11 rounded-full bg-[#F4ECE2] text-[#9E6B43] flex items-center justify-center mb-3">
-                  <item.icon className="w-5 h-5" />
+                <div className="w-11 h-11 rounded-full bg-[#0B2154]/8 text-[#0B2154] border border-[#DCE4EE] flex items-center justify-center mb-3">
+                  <item.icon className="w-5 h-5 text-[#D99B16]" />
                 </div>
-                <h3 className="font-semibold text-sm sm:text-base text-[#23150E]">
+                <h3 className="font-semibold text-sm sm:text-base text-[#0B2154]">
                   {item.title}
                 </h3>
-                <p className="text-xs text-[#6E5A4F] mt-1 leading-relaxed">
+                <p className="text-xs text-[#52627A] mt-1 leading-relaxed">
                   {item.desc}
                 </p>
               </div>
@@ -652,16 +651,16 @@ export function LandingClient({
       <section className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-14 pb-8">
         <div className="flex flex-wrap items-end justify-between gap-4 mb-8">
           <div>
-            <p className="text-xs uppercase tracking-[0.2em] text-[#9E6B43] font-semibold">
-              Our Featured Menu
+            <p className="text-xs uppercase tracking-[0.2em] text-[#B8820E] font-bold">
+              Our Featured Menu • CWClub
             </p>
-            <h2 className="font-display text-3xl sm:text-4xl font-bold text-[#23150E] mt-1">
+            <h2 className="font-display text-3xl sm:text-4xl font-bold text-[#0B2154] mt-1">
               Popular Picks
             </h2>
           </div>
           <a
             href="#menu"
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#9E6B43] hover:text-[#835533] transition-colors"
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0B2154] hover:text-[#B8820E] transition-colors"
           >
             <span>Lihat Semua Menu</span>
             <ArrowRight className="w-4 h-4" />
@@ -677,36 +676,36 @@ export function LandingClient({
               viewport={{ once: true }}
               transition={{ duration: 0.35, delay: idx * 0.06 }}
               whileHover={{ y: -4 }}
-              className="group bg-white rounded-2xl border border-[#E6D9CB] overflow-hidden shadow-xs hover:shadow-lg transition-all flex flex-col"
+              className="group bg-white rounded-2xl border border-[#DCE4EE] overflow-hidden shadow-xs hover:shadow-lg transition-all flex flex-col"
             >
-              <div className="relative aspect-square overflow-hidden bg-[#F4ECE2]">
+              <div className="relative aspect-square overflow-hidden bg-slate-100">
                 <img
                   src={item.image_url}
                   alt={item.name}
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                 />
-                <span className="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full bg-[#23150E]/85 text-[#FBF7F2] text-[10px] font-semibold tracking-wide">
+                <span className="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full bg-[#0B2154]/90 text-[#F3C969] text-[10px] font-bold tracking-wide">
                   {item.category}
                 </span>
               </div>
               <div className="p-4 flex-1 flex flex-col justify-between gap-3">
                 <div>
-                  <h3 className="font-display text-base sm:text-lg font-bold text-[#23150E]">
+                  <h3 className="font-display text-base sm:text-lg font-bold text-[#0B2154]">
                     {item.name}
                   </h3>
-                  <p className="text-xs text-[#6E5A4F] mt-1 line-clamp-2 leading-relaxed">
+                  <p className="text-xs text-[#52627A] mt-1 line-clamp-2 leading-relaxed">
                     {item.description}
                   </p>
                 </div>
-                <div className="flex items-center justify-between pt-2 border-t border-[#F4ECE2]">
-                  <span className="font-mono font-bold text-sm sm:text-base text-[#23150E]">
+                <div className="flex items-center justify-between pt-2 border-t border-[#F4F7FA]">
+                  <span className="font-mono font-bold text-sm sm:text-base text-[#0B2154]">
                     {formatRupiah(item.price)}
                   </span>
                   <button
                     type="button"
                     disabled={!item.is_available}
                     onClick={() => addToCart(item)}
-                    className="w-9 h-9 rounded-xl bg-[#9E6B43] hover:bg-[#835533] disabled:bg-stone-300 text-white flex items-center justify-center transition-transform active:scale-95 cursor-pointer shadow-xs"
+                    className="w-9 h-9 rounded-xl bg-[#0B2154] hover:bg-[#D99B16] hover:text-[#07163A] disabled:bg-slate-300 text-white flex items-center justify-center transition-all active:scale-95 cursor-pointer shadow-xs"
                     aria-label={`Tambah ${item.name} ke keranjang`}
                   >
                     <ShoppingCart className="w-4 h-4" />
@@ -723,33 +722,32 @@ export function LandingClient({
         id="menu"
         className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-12"
       >
-        <div className="bg-white rounded-3xl border border-[#E6D9CB] p-5 sm:p-8 shadow-sm">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 pb-6 border-b border-[#E6D9CB]">
+        <div className="bg-white rounded-3xl border border-[#DCE4EE] p-5 sm:p-8 shadow-sm">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 pb-6 border-b border-[#DCE4EE]">
             <div>
-              <p className="text-xs uppercase tracking-[0.2em] text-[#9E6B43] font-semibold">
-                CW Coffee Full Menu
+              <p className="text-xs uppercase tracking-[0.2em] text-[#B8820E] font-bold">
+                CW Coffee & Eatery Full Menu
               </p>
-              <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#23150E] mt-1">
+              <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#0B2154] mt-1">
                 Pilih Menu Favorit Anda
               </h2>
             </div>
 
-            {/* Search & Refresh */}
             <div className="flex items-center gap-2 w-full lg:w-auto">
               <div className="relative flex-1 lg:w-72">
-                <Search className="w-4 h-4 text-[#6E5A4F] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <Search className="w-4 h-4 text-[#52627A] absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="search"
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
-                  placeholder="Cari kopi, matcha, croissant..."
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#FBF7F2] border border-[#E6D9CB] text-sm focus:outline-none focus:ring-2 focus:ring-[#9E6B43]"
+                  placeholder="Cari kopi susu, oreo, croissant..."
+                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-sm focus:outline-none focus:ring-2 focus:ring-[#D99B16]"
                 />
               </div>
               <button
                 type="button"
                 onClick={handleRefreshMenus}
-                className="p-2.5 rounded-xl bg-[#FBF7F2] border border-[#E6D9CB] hover:bg-[#F4ECE2] text-[#23150E] transition-colors cursor-pointer"
+                className="p-2.5 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] hover:bg-slate-200 text-[#0B2154] transition-colors cursor-pointer"
                 title="Sinkronkan menu terbaru"
                 aria-label="Refresh daftar menu"
               >
@@ -770,14 +768,14 @@ export function LandingClient({
                   className={`relative px-4 py-2 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                     active
                       ? 'text-white'
-                      : 'text-[#6E5A4F] hover:text-[#23150E] bg-[#FBF7F2]'
+                      : 'text-[#52627A] hover:text-[#0B2154] bg-[#F4F7FA]'
                   }`}
                 >
                   {active && (
                     <motion.span
                       layoutId="cwMenuCategoryPill"
                       transition={{ type: 'spring', stiffness: 360, damping: 30 }}
-                      className="absolute inset-0 rounded-full bg-[#23150E]"
+                      className="absolute inset-0 rounded-full bg-[#0B2154]"
                     />
                   )}
                   <span className="relative z-10">{category}</span>
@@ -797,11 +795,11 @@ export function LandingClient({
             >
               {menus.length === 0 ? (
                 <div className="text-center py-14">
-                  <Leaf className="w-10 h-10 mx-auto text-[#9E6B43] mb-3 opacity-80" />
-                  <p className="font-semibold text-[#23150E]">
+                  <Leaf className="w-10 h-10 mx-auto text-[#D99B16] mb-3 opacity-80" />
+                  <p className="font-semibold text-[#0B2154]">
                     Menu tidak ditemukan
                   </p>
-                  <p className="text-sm text-[#6E5A4F] mt-1">
+                  <p className="text-sm text-[#52627A] mt-1">
                     Coba kata kunci lain atau pilih kategori &ldquo;All&rdquo;.
                   </p>
                 </div>
@@ -814,11 +812,11 @@ export function LandingClient({
                       animate={{ opacity: 1, scale: 1, y: 0 }}
                       transition={{ duration: 0.22, delay: idx * 0.03 }}
                       whileHover={{ y: -3 }}
-                      className={`group rounded-2xl border border-[#E6D9CB] bg-[#FBF7F2] overflow-hidden flex flex-col transition-shadow hover:shadow-md ${
+                      className={`group rounded-2xl border border-[#DCE4EE] bg-[#F4F7FA] overflow-hidden flex flex-col transition-shadow hover:shadow-md ${
                         !item.is_available ? 'opacity-70' : ''
                       }`}
                     >
-                      <div className="relative aspect-square overflow-hidden bg-[#F4ECE2]">
+                      <div className="relative aspect-square overflow-hidden bg-slate-200">
                         <img
                           src={item.image_url}
                           alt={item.name}
@@ -834,25 +832,25 @@ export function LandingClient({
                       </div>
                       <div className="p-3.5 sm:p-4 flex-1 flex flex-col justify-between gap-2.5">
                         <div>
-                          <span className="text-[10px] uppercase tracking-wider font-semibold text-[#9E6B43]">
+                          <span className="text-[10px] uppercase tracking-wider font-bold text-[#B8820E]">
                             {item.category}
                           </span>
-                          <h3 className="font-display text-sm sm:text-base font-bold text-[#23150E] mt-0.5">
+                          <h3 className="font-display text-sm sm:text-base font-bold text-[#0B2154] mt-0.5">
                             {item.name}
                           </h3>
-                          <p className="text-xs text-[#6E5A4F] mt-1 line-clamp-2">
+                          <p className="text-xs text-[#52627A] mt-1 line-clamp-2">
                             {item.description}
                           </p>
                         </div>
-                        <div className="flex items-center justify-between pt-2 border-t border-[#E6D9CB]">
-                          <span className="font-mono font-bold text-sm text-[#23150E]">
+                        <div className="flex items-center justify-between pt-2 border-t border-[#DCE4EE]">
+                          <span className="font-mono font-bold text-sm text-[#0B2154]">
                             {formatRupiah(item.price)}
                           </span>
                           <button
                             type="button"
                             disabled={!item.is_available}
                             onClick={() => addToCart(item)}
-                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#9E6B43] hover:bg-[#835533] disabled:bg-stone-300 text-white text-xs font-semibold transition-all active:scale-95 cursor-pointer"
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#D99B16] hover:bg-[#B8820E] disabled:bg-slate-300 text-[#07163A] text-xs font-bold transition-all active:scale-95 cursor-pointer"
                           >
                             <ShoppingCart className="w-3.5 h-3.5" />
                             <span>Pesan</span>
@@ -866,10 +864,9 @@ export function LandingClient({
             </motion.div>
           </AnimatePresence>
 
-          {/* Backend Pagination Bar */}
           {totalPages > 1 && (
-            <div className="mt-8 pt-5 border-t border-[#E6D9CB] flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm">
-              <span className="text-[#6E5A4F]">
+            <div className="mt-8 pt-5 border-t border-[#DCE4EE] flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm">
+              <span className="text-[#52627A]">
                 Menampilkan halaman <strong>{page}</strong> dari{' '}
                 <strong>{totalPages}</strong> ({totalMenus} menu)
               </span>
@@ -878,7 +875,7 @@ export function LandingClient({
                   type="button"
                   disabled={page <= 1}
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl border border-[#E6D9CB] bg-[#FBF7F2] hover:bg-[#F4ECE2] disabled:opacity-40 font-semibold cursor-pointer"
+                  className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl border border-[#DCE4EE] bg-[#F4F7FA] hover:bg-slate-200 disabled:opacity-40 font-semibold cursor-pointer"
                 >
                   <ChevronLeft className="w-4 h-4" />
                   Sebelumnya
@@ -887,7 +884,7 @@ export function LandingClient({
                   type="button"
                   disabled={page >= totalPages}
                   onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl border border-[#E6D9CB] bg-[#FBF7F2] hover:bg-[#F4ECE2] disabled:opacity-40 font-semibold cursor-pointer"
+                  className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl border border-[#DCE4EE] bg-[#F4F7FA] hover:bg-slate-200 disabled:opacity-40 font-semibold cursor-pointer"
                 >
                   Berikutnya
                   <ChevronRight className="w-4 h-4" />
@@ -898,10 +895,9 @@ export function LandingClient({
         </div>
       </section>
 
-      {/* OUR STORY + CANVA GRAPHICS GALLERY */}
-      <section id="story" className="bg-[#F4ECE2]/70 border-y border-[#E6D9CB] py-14">
+      {/* TUNJANGAN PRODUKTIF & OUTLET STORY */}
+      <section id="story" className="bg-[#0B2154] text-white py-14 border-y border-[#D99B16]/30">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-14">
-          {/* Split Story Block matching mockup */}
           <div className="grid lg:grid-cols-12 gap-8 items-center">
             <motion.div
               initial={{ opacity: 0, x: -16 }}
@@ -910,86 +906,89 @@ export function LandingClient({
               transition={{ duration: 0.45 }}
               className="lg:col-span-5"
             >
-              <div className="relative rounded-3xl overflow-hidden shadow-xl border border-[#E6D9CB]">
+              <div className="relative rounded-3xl overflow-hidden shadow-2xl border border-[#D99B16]/40 bg-white">
                 <img
-                  src="/images/canva/open-all-night.png"
-                  alt="CW Coffee Open 24 Hours Story"
-                  className="w-full aspect-square object-cover"
+                  src="/images/brand/cw-promo-tunjangan.jpg"
+                  alt="Promo Menu Tunjangan Produktif CW Coffee"
+                  className="w-full h-auto object-cover"
                 />
               </div>
             </motion.div>
+
             <motion.div
               initial={{ opacity: 0, x: 16 }}
               whileInView={{ opacity: 1, x: 0 }}
               viewport={{ once: true }}
               transition={{ duration: 0.45 }}
-              className="lg:col-span-7 space-y-4"
+              className="lg:col-span-7 space-y-5"
             >
-              <p className="text-xs uppercase tracking-[0.22em] text-[#9E6B43] font-semibold">
-                About CW Coffee
-              </p>
-              <h2 className="font-display text-3xl sm:text-4xl font-bold text-[#23150E]">
-                A Space for Good Moments — 24 Hours a Day
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#D99B16]/20 border border-[#D99B16]/50 text-[#F3C969] text-xs font-bold uppercase tracking-wider">
+                <Sparkles className="w-3.5 h-3.5" /> New Menu • Tunjangan Produktif
+              </span>
+              <h2 className="font-display text-3xl sm:text-4xl font-bold text-white">
+                A Space for #SemangatTiadaBatas — 24 Hours Open
               </h2>
-              <p className="text-sm sm:text-base text-[#6E5A4F] leading-relaxed">
-                CW Coffee lahir dari gagasan sederhana: secangkir kopi berkualitas
-                tidak seharusnya terbatas oleh jam tutup. Baik Anda datang pukul 6
-                pagi sebelum rapat, atau pukul 2 dini hari menuntaskan ide, barista
-                kami selalu siap menyeduh dengan standar rasa yang konsisten.
+              <p className="text-sm sm:text-base text-slate-200 leading-relaxed">
+                CW Coffee & Eatery hadir sebagai rumah kedua bagi pekerja kreatif,
+                mahasiswa, komunitas, dan pejuang lembur malam. Dari{' '}
+                <strong>Kopi Susu Sahabat 15K</strong> hingga{' '}
+                <strong>Salted Caramel Latte 25K</strong>, nikmati suasana modern
+                24 jam tanpa kompromi rasa.
               </p>
+
               <div className="grid grid-cols-3 gap-3 pt-2">
-                <div className="p-3.5 rounded-2xl bg-white border border-[#E6D9CB]">
-                  <p className="font-mono text-lg sm:text-xl font-bold text-[#9E6B43]">
+                <div className="p-4 rounded-2xl bg-[#07163A] border border-white/15">
+                  <p className="font-mono text-lg sm:text-xl font-bold text-[#F3C969]">
                     24/7
                   </p>
-                  <p className="text-xs text-[#6E5A4F] mt-0.5">Non-Stop Open</p>
+                  <p className="text-xs text-slate-300 mt-0.5">Non-Stop Open</p>
                 </div>
-                <div className="p-3.5 rounded-2xl bg-white border border-[#E6D9CB]">
-                  <p className="font-mono text-lg sm:text-xl font-bold text-[#9E6B43]">
-                    100%
+                <div className="p-4 rounded-2xl bg-[#07163A] border border-white/15">
+                  <p className="font-mono text-lg sm:text-xl font-bold text-[#F3C969]">
+                    12K+
                   </p>
-                  <p className="text-xs text-[#6E5A4F] mt-0.5">Freshly Ground</p>
+                  <p className="text-xs text-slate-300 mt-0.5">Tunjangan Produktif</p>
                 </div>
-                <div className="p-3.5 rounded-2xl bg-white border border-[#E6D9CB]">
-                  <p className="font-mono text-lg sm:text-xl font-bold text-[#9E6B43]">
-                    &lt; 2m
+                <div className="p-4 rounded-2xl bg-[#07163A] border border-white/15">
+                  <p className="font-mono text-lg sm:text-xl font-bold text-[#F3C969]">
+                    POS
                   </p>
-                  <p className="text-xs text-[#6E5A4F] mt-0.5">Fast POS Order</p>
+                  <p className="text-xs text-slate-300 mt-0.5">Tunai & QRIS Instan</p>
                 </div>
               </div>
             </motion.div>
           </div>
 
-          {/* Canva Graphics Showcase */}
+          {/* Outlet & Visual Gallery */}
           <div id="galeri" className="space-y-6">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
-                <p className="text-xs uppercase tracking-[0.22em] text-[#9E6B43] font-semibold flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5" />
-                  Designed with Canva
+                <p className="text-xs uppercase tracking-[0.22em] text-[#F3C969] font-bold flex items-center gap-1.5">
+                  <Users className="w-3.5 h-3.5" />
+                  CW Coffee & Eatery • @cwcoffee.id
                 </p>
-                <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#23150E] mt-1">
-                  Galeri Visual CW Coffee
+                <h2 className="font-display text-2xl sm:text-3xl font-bold text-white mt-1">
+                  Suasana Outlet & Signature Lineup
                 </h2>
               </div>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() =>
-                    setCanvaIdx((i) => (i - 1 + CANVA_SHOWCASE.length) % CANVA_SHOWCASE.length)
+                    setGalleryIdx((i) => (i - 1 + BRAND_GALLERY.length) % BRAND_GALLERY.length)
                   }
-                  className="p-2 rounded-full bg-white border border-[#E6D9CB] hover:bg-[#23150E] hover:text-white transition-colors cursor-pointer"
-                  aria-label="Slide sebelumnya"
+                  className="p-2 rounded-full bg-[#07163A] border border-white/20 hover:bg-[#D99B16] hover:text-[#07163A] transition-colors cursor-pointer"
+                  aria-label="Foto sebelumnya"
                 >
                   <ChevronLeft className="w-4 h-4" />
                 </button>
                 <button
                   type="button"
                   onClick={() =>
-                    setCanvaIdx((i) => (i + 1) % CANVA_SHOWCASE.length)
+                    setGalleryIdx((i) => (i + 1) % BRAND_GALLERY.length)
                   }
-                  className="p-2 rounded-full bg-white border border-[#E6D9CB] hover:bg-[#23150E] hover:text-white transition-colors cursor-pointer"
-                  aria-label="Slide berikutnya"
+                  className="p-2 rounded-full bg-[#07163A] border border-white/20 hover:bg-[#D99B16] hover:text-[#07163A] transition-colors cursor-pointer"
+                  aria-label="Foto berikutnya"
                 >
                   <ChevronRight className="w-4 h-4" />
                 </button>
@@ -997,22 +996,32 @@ export function LandingClient({
             </div>
 
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
-              {CANVA_SHOWCASE.map((card, idx) => (
+              {BRAND_GALLERY.map((card, idx) => (
                 <motion.div
                   key={card.src}
                   whileHover={{ y: -4 }}
-                  onClick={() => setCanvaIdx(idx)}
-                  className={`rounded-2xl overflow-hidden bg-white border transition-all cursor-pointer ${
-                    canvaIdx === idx
-                      ? 'border-[#9E6B43] ring-2 ring-[#9E6B43]/30 shadow-lg'
-                      : 'border-[#E6D9CB] shadow-xs'
+                  onClick={() => setGalleryIdx(idx)}
+                  className={`rounded-2xl overflow-hidden bg-[#07163A] border transition-all cursor-pointer ${
+                    galleryIdx === idx
+                      ? 'border-[#D99B16] ring-2 ring-[#D99B16]/40 shadow-xl'
+                      : 'border-white/15'
                   }`}
                 >
-                  <img
-                    src={card.src}
-                    alt={card.title}
-                    className="w-full aspect-square object-cover"
-                  />
+                  <div className="aspect-[4/5] overflow-hidden">
+                    <img
+                      src={card.src}
+                      alt={card.title}
+                      className="w-full h-full object-cover hover:scale-105 transition-transform duration-500"
+                    />
+                  </div>
+                  <div className="p-3">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#F3C969]">
+                      {card.tag}
+                    </span>
+                    <p className="text-xs sm:text-sm font-semibold text-white mt-0.5">
+                      {card.title}
+                    </p>
+                  </div>
                 </motion.div>
               ))}
             </div>
@@ -1020,7 +1029,7 @@ export function LandingClient({
         </div>
       </section>
 
-      {/* CONTACT & BOOK A TABLE SECTION */}
+      {/* CONTACT & BOOK A TABLE */}
       <section
         id="contact"
         className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-14"
@@ -1028,10 +1037,10 @@ export function LandingClient({
         <div className="grid lg:grid-cols-12 gap-8 items-start">
           <div className="lg:col-span-5 space-y-5">
             <div>
-              <p className="text-xs uppercase tracking-[0.2em] text-[#9E6B43] font-semibold">
+              <p className="text-xs uppercase tracking-[0.2em] text-[#B8820E] font-bold">
                 Contact & Reservasi Meja
               </p>
-              <h2 className="font-display text-3xl font-bold text-[#23150E] mt-1">
+              <h2 className="font-display text-3xl font-bold text-[#0B2154] mt-1">
                 Kunjungi CW Coffee Kapan Saja
               </h2>
             </div>
@@ -1049,16 +1058,16 @@ export function LandingClient({
               ].map((row) => (
                 <div
                   key={row.label}
-                  className="flex items-start gap-3.5 p-4 rounded-2xl bg-white border border-[#E6D9CB]"
+                  className="flex items-start gap-3.5 p-4 rounded-2xl bg-white border border-[#DCE4EE]"
                 >
-                  <div className="w-9 h-9 rounded-xl bg-[#F4ECE2] text-[#9E6B43] flex items-center justify-center shrink-0">
-                    <row.icon className="w-4 h-4" />
+                  <div className="w-9 h-9 rounded-xl bg-[#0B2154]/8 text-[#0B2154] flex items-center justify-center shrink-0">
+                    <row.icon className="w-4 h-4 text-[#D99B16]" />
                   </div>
                   <div>
-                    <p className="text-xs font-semibold text-[#6E5A4F]">
+                    <p className="text-xs font-semibold text-[#52627A]">
                       {row.label}
                     </p>
-                    <p className="text-sm font-semibold text-[#23150E] mt-0.5">
+                    <p className="text-sm font-semibold text-[#0B2154] mt-0.5">
                       {row.value}
                     </p>
                   </div>
@@ -1067,19 +1076,19 @@ export function LandingClient({
             </div>
           </div>
 
-          <div className="lg:col-span-7 bg-white rounded-3xl border border-[#E6D9CB] p-6 sm:p-8 shadow-sm">
-            <h3 className="font-display text-xl font-bold text-[#23150E]">
+          <div className="lg:col-span-7 bg-white rounded-3xl border border-[#DCE4EE] p-6 sm:p-8 shadow-sm">
+            <h3 className="font-display text-xl font-bold text-[#0B2154]">
               Kirim Pesan atau Reservasi Meja
             </h3>
-            <p className="text-xs sm:text-sm text-[#6E5A4F] mt-1">
-              Ingin booking meja meeting malam atau kirim pertanyaan? Isi formulir di bawah ini.
+            <p className="text-xs sm:text-sm text-[#52627A] mt-1">
+              Booking tempat kerja, rapat malam, atau pertanyaan menu? Kirim langsung di sini.
             </p>
             <form onSubmit={handleContactSubmit} className="mt-5 space-y-4">
               <div className="grid sm:grid-cols-2 gap-4">
                 <div>
                   <label
                     htmlFor="contact-name"
-                    className="block text-xs font-semibold text-[#6E5A4F] mb-1"
+                    className="block text-xs font-semibold text-[#52627A] mb-1"
                   >
                     Nama Anda
                   </label>
@@ -1090,13 +1099,13 @@ export function LandingClient({
                     value={contactName}
                     onChange={(e) => setContactName(e.target.value)}
                     placeholder="Nama lengkap"
-                    className="w-full px-4 py-2.5 rounded-xl bg-[#FBF7F2] border border-[#E6D9CB] text-sm focus:outline-none focus:ring-2 focus:ring-[#9E6B43]"
+                    className="w-full px-4 py-2.5 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-sm focus:outline-none focus:ring-2 focus:ring-[#D99B16]"
                   />
                 </div>
                 <div>
                   <label
                     htmlFor="contact-email"
-                    className="block text-xs font-semibold text-[#6E5A4F] mb-1"
+                    className="block text-xs font-semibold text-[#52627A] mb-1"
                   >
                     Email
                   </label>
@@ -1107,14 +1116,14 @@ export function LandingClient({
                     value={contactEmail}
                     onChange={(e) => setContactEmail(e.target.value)}
                     placeholder="email@anda.com"
-                    className="w-full px-4 py-2.5 rounded-xl bg-[#FBF7F2] border border-[#E6D9CB] text-sm focus:outline-none focus:ring-2 focus:ring-[#9E6B43]"
+                    className="w-full px-4 py-2.5 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-sm focus:outline-none focus:ring-2 focus:ring-[#D99B16]"
                   />
                 </div>
               </div>
               <div>
                 <label
                   htmlFor="contact-message"
-                  className="block text-xs font-semibold text-[#6E5A4F] mb-1"
+                  className="block text-xs font-semibold text-[#52627A] mb-1"
                 >
                   Pesan / Detail Reservasi
                 </label>
@@ -1125,15 +1134,15 @@ export function LandingClient({
                   value={contactMessage}
                   onChange={(e) => setContactMessage(e.target.value)}
                   placeholder="Contoh: Reservasi 4 orang pukul 22.00 WIB..."
-                  className="w-full px-4 py-2.5 rounded-xl bg-[#FBF7F2] border border-[#E6D9CB] text-sm focus:outline-none focus:ring-2 focus:ring-[#9E6B43]"
+                  className="w-full px-4 py-2.5 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-sm focus:outline-none focus:ring-2 focus:ring-[#D99B16]"
                 />
               </div>
               <button
                 type="submit"
                 disabled={sendingContact}
-                className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[#23150E] hover:bg-[#3D271C] disabled:opacity-60 text-white text-sm font-semibold transition-all cursor-pointer"
+                className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[#0B2154] hover:bg-[#133275] disabled:opacity-60 text-white text-sm font-semibold transition-all cursor-pointer"
               >
-                <Send className="w-4 h-4" />
+                <Send className="w-4 h-4 text-[#F3C969]" />
                 <span>{sendingContact ? 'Mengirim...' : 'Kirim Pesan'}</span>
               </button>
             </form>
@@ -1141,13 +1150,13 @@ export function LandingClient({
         </div>
       </section>
 
-      {/* COFFEE CLUB FOOTER */}
-      <footer className="mt-auto bg-[#23150E] text-[#FBF7F2] border-t border-[#9E6B43]/30">
+      {/* CWCLUB FOOTER */}
+      <footer className="mt-auto bg-[#07163A] text-white border-t border-[#D99B16]/30">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div className="space-y-2">
             <BrandLogo light />
-            <p className="text-xs text-[#D6B99B] max-w-md">
-              Join Our Coffee Club untuk info menu musiman dan promo spesial 24 jam CW Coffee.
+            <p className="text-xs text-slate-300 max-w-md">
+              Join us at CWClub untuk info promo Tunjangan Produktif & update menu 24 jam CW Coffee & Eatery.
             </p>
           </div>
 
@@ -1160,24 +1169,23 @@ export function LandingClient({
               required
               value={clubEmail}
               onChange={(e) => setClubEmail(e.target.value)}
-              placeholder="Masukkan email Anda..."
-              className="flex-1 md:w-64 px-4 py-2.5 rounded-full bg-[#3D271C] border border-[#9E6B43]/40 text-sm text-white placeholder-[#D6B99B]/70 focus:outline-none focus:ring-2 focus:ring-[#9E6B43]"
+              placeholder="Masukkan email untuk CWClub..."
+              className="flex-1 md:w-64 px-4 py-2.5 rounded-full bg-[#0B2154] border border-white/20 text-sm text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#D99B16]"
             />
             <button
               type="submit"
               disabled={sendingClub}
-              className="px-5 py-2.5 rounded-full bg-[#9E6B43] hover:bg-[#835533] disabled:opacity-60 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap"
+              className="px-5 py-2.5 rounded-full bg-[#D99B16] hover:bg-[#B8820E] disabled:opacity-60 text-[#07163A] text-xs sm:text-sm font-bold transition-colors cursor-pointer whitespace-nowrap"
             >
-              {sendingClub ? 'Menyimpan...' : 'Subscribe'}
+              {sendingClub ? 'Menyimpan...' : 'Join CWClub'}
             </button>
           </form>
         </div>
-        <div className="border-t border-white/10 py-4 text-center text-xs text-[#D6B99B]">
-          © {new Date().getFullYear()} {settings.store_name} • Open 24 Hours • Powered by Supabase Singapore & Canva Visuals
+        <div className="border-t border-white/10 py-4 text-center text-xs text-slate-300">
+          © {new Date().getFullYear()} {settings.store_name} • #SemangatTiadaBatas • Open 24 Hours
         </div>
       </footer>
 
-      {/* Cart Slide-Over & Receipt Confirmation */}
       <CartDrawer
         open={cartOpen}
         onClose={() => setCartOpen(false)}

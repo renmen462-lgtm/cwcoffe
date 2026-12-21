@@ -52,15 +52,15 @@ interface AdminClientProps {
 }
 
 const IMAGE_PRESETS = [
+  { label: 'Kopi Susu Sahabat', url: '/images/menu/kopi-susu-sahabat.png' },
+  { label: 'Fresh Honey Lemon', url: '/images/menu/fresh-honey-lemon.png' },
+  { label: 'Milo Creamy', url: '/images/menu/milo-creamy.png' },
+  { label: 'Salted Caramel', url: '/images/menu/salted-caramel-latte.png' },
+  { label: 'Oreo Iced Latte', url: '/images/menu/oreo-iced-latte.png' },
+  { label: 'Black Creamy', url: '/images/menu/black-creamy.png' },
   { label: 'Caffè Latte', url: '/images/menu/caffe-latte.jpg' },
   { label: 'Americano', url: '/images/menu/americano.jpg' },
-  { label: 'Caramel Macchiato', url: '/images/menu/caramel-macchiato.jpg' },
   { label: 'Chocolate Croissant', url: '/images/menu/chocolate-croissant.png' },
-  { label: 'Cappuccino', url: '/images/menu/cappuccino.png' },
-  { label: 'Matcha Latte', url: '/images/menu/matcha-latte.png' },
-  { label: 'Cold Brew', url: '/images/menu/cold-brew.png' },
-  { label: 'Es Kopi Gula Aren', url: '/images/menu/es-kopi-gula-aren.png' },
-  { label: 'Butter Croissant', url: '/images/menu/butter-croissant.png' },
 ];
 
 export function AdminClient({
@@ -77,10 +77,8 @@ export function AdminClient({
     'menus'
   );
 
-  // KPIs
   const [summary, setSummary] = useState(initialSummary);
 
-  // Menus tab state + client cache
   const [menus, setMenus] = useState<MenuItem[]>(initialMenus);
   const [menuCategory, setMenuCategory] = useState<MenuCategoryFilter>('All');
   const [menuSearch, setMenuSearch] = useState('');
@@ -90,7 +88,6 @@ export function AdminClient({
     new Map([['All|', initialMenus]])
   );
 
-  // Menu Form Modal State
   const [menuModalOpen, setMenuModalOpen] = useState(false);
   const [editingMenu, setEditingMenu] = useState<MenuItem | null>(null);
   const [formName, setFormName] = useState('');
@@ -98,17 +95,15 @@ export function AdminClient({
     useState<MenuItem['category']>('Coffee');
   const [formDescription, setFormDescription] = useState('');
   const [formPrice, setFormPrice] = useState('');
-  const [formImageUrl, setFormImageUrl] = useState('/images/menu/caffe-latte.jpg');
+  const [formImageUrl, setFormImageUrl] = useState('/images/menu/kopi-susu-sahabat.png');
   const [formPopular, setFormPopular] = useState(false);
   const [formAvailable, setFormAvailable] = useState(true);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [savingMenu, setSavingMenu] = useState(false);
 
-  // Delete confirmation modal
   const [deleteTarget, setDeleteTarget] = useState<MenuItem | null>(null);
   const [deletingMenu, setDeletingMenu] = useState(false);
 
-  // Orders report tab state
   const [orders, setOrders] = useState<OrderRecord[]>(initialOrders);
   const [ordersTotal, setOrdersTotal] = useState(initialOrdersTotal);
   const [ordersPage, setOrdersPage] = useState(1);
@@ -123,7 +118,6 @@ export function AdminClient({
   const [loadingOrders, setLoadingOrders] = useState(false);
   const [receiptOrder, setReceiptOrder] = useState<OrderRecord | null>(null);
 
-  // Store Settings & Password
   const [settings, setSettings] = useState<StoreSettings>(initialSettings);
   const [savingSettings, setSavingSettings] = useState(false);
   const [uploadingQris, setUploadingQris] = useState(false);
@@ -232,8 +226,8 @@ export function AdminClient({
     setFormName('');
     setFormCategory('Coffee');
     setFormDescription('');
-    setFormPrice('28000');
-    setFormImageUrl('/images/menu/caffe-latte.jpg');
+    setFormPrice('20000');
+    setFormImageUrl('/images/menu/kopi-susu-sahabat.png');
     setFormPopular(false);
     setFormAvailable(true);
     setMenuModalOpen(true);
@@ -308,7 +302,6 @@ export function AdminClient({
           throw new Error(data.error ?? 'Gagal memperbarui menu.');
         }
 
-        // Invalidate cache + Optimistic UI update
         menuCacheRef.current.clear();
         setMenus((prev) =>
           prev.map((m) => (m.id === editingMenu.id ? data.item! : m))
@@ -340,7 +333,6 @@ export function AdminClient({
 
   const handleToggleAvailability = async (menu: MenuItem) => {
     const nextVal = !menu.is_available;
-    // Optimistic UI update immediately
     setMenus((prev) =>
       prev.map((m) => (m.id === menu.id ? { ...m, is_available: nextVal } : m))
     );
@@ -358,7 +350,6 @@ export function AdminClient({
         'info'
       );
     } catch (err) {
-      // Rollback optimistic update on failure
       setMenus((prev) =>
         prev.map((m) =>
           m.id === menu.id ? { ...m, is_available: menu.is_available } : m
@@ -505,15 +496,14 @@ export function AdminClient({
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FBF7F2] text-[#23150E]">
-      {/* Admin Header */}
-      <header className="sticky top-0 z-30 bg-[#23150E] text-[#FBF7F2] border-b border-[#9E6B43]/30">
+    <div className="min-h-screen flex flex-col bg-[#F4F7FA] text-[#0B2154]">
+      <header className="sticky top-0 z-30 bg-[#0B2154] text-white border-b border-[#D99B16]/30">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <Link href="/">
               <BrandLogo light compact />
             </Link>
-            <span className="hidden md:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#3D271C] border border-[#9E6B43]/40 text-xs font-semibold text-[#D9A273]">
+            <span className="hidden md:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#07163A] border border-[#D99B16]/40 text-xs font-semibold text-[#F3C969]">
               Dashboard Admin • {adminEmail}
             </span>
           </div>
@@ -528,7 +518,7 @@ export function AdminClient({
             </Link>
             <Link
               href="/kasir"
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#9E6B43] hover:bg-[#835533] text-white text-xs font-semibold transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#D99B16] hover:bg-[#B8820E] text-[#07163A] text-xs font-bold transition-colors"
             >
               <Store className="w-3.5 h-3.5" />
               <span>Buka Kasir POS</span>
@@ -547,52 +537,51 @@ export function AdminClient({
       </header>
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
-        {/* Compact 3-Column Metrics Grid (Anti-Vertical Stack) */}
         <section className="grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-5">
-          <div className="col-span-2 md:col-span-1 bg-white rounded-2xl border border-[#E6D9CB] p-4 sm:p-5 shadow-xs">
+          <div className="col-span-2 md:col-span-1 bg-white rounded-2xl border border-[#DCE4EE] p-4 sm:p-5 shadow-xs">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-[#6E5A4F]">
+              <span className="text-xs font-semibold text-[#52627A]">
                 Omzet Hari Ini (24 Jam)
               </span>
-              <div className="w-9 h-9 rounded-xl bg-[#F4ECE2] text-[#9E6B43] flex items-center justify-center">
-                <TrendingUp className="w-4 h-4" />
+              <div className="w-9 h-9 rounded-xl bg-[#0B2154]/8 text-[#0B2154] flex items-center justify-center">
+                <TrendingUp className="w-4 h-4 text-[#D99B16]" />
               </div>
             </div>
-            <p className="font-mono text-xl sm:text-2xl font-bold text-[#23150E] mt-2">
+            <p className="font-mono text-xl sm:text-2xl font-bold text-[#0B2154] mt-2">
               {formatRupiah(summary.todayRevenue)}
             </p>
-            <p className="text-[11px] text-[#6E5A4F] mt-1">
+            <p className="text-[11px] text-[#52627A] mt-1">
               Zona waktu Asia/Jakarta • Terhitung real-time
             </p>
           </div>
 
-          <div className="bg-white rounded-2xl border border-[#E6D9CB] p-4 sm:p-5 shadow-xs">
+          <div className="bg-white rounded-2xl border border-[#DCE4EE] p-4 sm:p-5 shadow-xs">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-[#6E5A4F]">
+              <span className="text-xs font-semibold text-[#52627A]">
                 Transaksi Hari Ini
               </span>
-              <div className="w-9 h-9 rounded-xl bg-[#F4ECE2] text-[#9E6B43] flex items-center justify-center">
-                <ShoppingBag className="w-4 h-4" />
+              <div className="w-9 h-9 rounded-xl bg-[#0B2154]/8 text-[#0B2154] flex items-center justify-center">
+                <ShoppingBag className="w-4 h-4 text-[#D99B16]" />
               </div>
             </div>
-            <p className="font-mono text-xl sm:text-2xl font-bold text-[#23150E] mt-2">
+            <p className="font-mono text-xl sm:text-2xl font-bold text-[#0B2154] mt-2">
               {summary.todayPaidCount} Lunas
             </p>
-            <p className="text-[11px] text-amber-700 font-semibold mt-1">
+            <p className="text-[11px] text-[#B8820E] font-semibold mt-1">
               {summary.pendingCount} antrean menunggu bayar
             </p>
           </div>
 
-          <div className="bg-white rounded-2xl border border-[#E6D9CB] p-4 sm:p-5 shadow-xs">
+          <div className="bg-white rounded-2xl border border-[#DCE4EE] p-4 sm:p-5 shadow-xs">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-[#6E5A4F]">
+              <span className="text-xs font-semibold text-[#52627A]">
                 Katalog Menu
               </span>
-              <div className="w-9 h-9 rounded-xl bg-[#F4ECE2] text-[#9E6B43] flex items-center justify-center">
-                <Coffee className="w-4 h-4" />
+              <div className="w-9 h-9 rounded-xl bg-[#0B2154]/8 text-[#0B2154] flex items-center justify-center">
+                <Coffee className="w-4 h-4 text-[#D99B16]" />
               </div>
             </div>
-            <p className="font-mono text-xl sm:text-2xl font-bold text-[#23150E] mt-2">
+            <p className="font-mono text-xl sm:text-2xl font-bold text-[#0B2154] mt-2">
               {menus.length} Item
             </p>
             <p className="text-[11px] text-emerald-700 font-semibold mt-1 flex items-center gap-1">
@@ -602,8 +591,7 @@ export function AdminClient({
           </div>
         </section>
 
-        {/* Navigation Tabs */}
-        <div className="flex flex-wrap items-center gap-2 bg-white p-2.5 rounded-2xl border border-[#E6D9CB] shadow-xs">
+        <div className="flex flex-wrap items-center gap-2 bg-white p-2.5 rounded-2xl border border-[#DCE4EE] shadow-xs">
           {[
             { id: 'menus' as const, label: 'Kelola Menu (Harga & Gambar)', icon: Coffee },
             { id: 'orders' as const, label: 'Laporan Transaksi 24 Jam', icon: ShoppingBag },
@@ -615,8 +603,8 @@ export function AdminClient({
               onClick={() => setActiveTab(tab.id)}
               className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
                 activeTab === tab.id
-                  ? 'bg-[#23150E] text-white shadow-xs'
-                  : 'text-[#6E5A4F] hover:bg-[#FBF7F2] hover:text-[#23150E]'
+                  ? 'bg-[#0B2154] text-white shadow-xs'
+                  : 'text-[#52627A] hover:bg-[#F4F7FA] hover:text-[#0B2154]'
               }`}
             >
               <tab.icon className="w-4 h-4" />
@@ -625,7 +613,6 @@ export function AdminClient({
           ))}
         </div>
 
-        {/* TAB CONTENT */}
         <AnimatePresence mode="wait">
           {activeTab === 'menus' && (
             <motion.section
@@ -634,18 +621,18 @@ export function AdminClient({
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: 0.2 }}
-              className="bg-white rounded-3xl border border-[#E6D9CB] p-4 sm:p-6 shadow-xs space-y-5"
+              className="bg-white rounded-3xl border border-[#DCE4EE] p-4 sm:p-6 shadow-xs space-y-5"
             >
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2 flex-1">
                   <div className="relative flex-1 min-w-[200px] max-w-xs">
-                    <Search className="w-4 h-4 text-[#6E5A4F] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <Search className="w-4 h-4 text-[#52627A] absolute left-3.5 top-1/2 -translate-y-1/2" />
                     <input
                       type="search"
                       value={menuSearch}
                       onChange={(e) => setMenuSearch(e.target.value)}
                       placeholder="Cari menu..."
-                      className="w-full pl-10 pr-4 py-2 rounded-xl bg-[#FBF7F2] border border-[#E6D9CB] text-sm focus:outline-none focus:ring-2 focus:ring-[#9E6B43]"
+                      className="w-full pl-10 pr-4 py-2 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-sm focus:outline-none focus:ring-2 focus:ring-[#D99B16]"
                     />
                   </div>
                   <select
@@ -653,7 +640,7 @@ export function AdminClient({
                     onChange={(e) =>
                       setMenuCategory(e.target.value as MenuCategoryFilter)
                     }
-                    className="px-3.5 py-2 rounded-xl bg-[#FBF7F2] border border-[#E6D9CB] text-sm font-semibold"
+                    className="px-3.5 py-2 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-sm font-semibold"
                   >
                     {MENU_CATEGORIES.map((c) => (
                       <option key={c} value={c}>
@@ -667,7 +654,7 @@ export function AdminClient({
                       menuCacheRef.current.clear();
                       void fetchAdminMenus(menuCategory, debouncedMenuSearch, true);
                     }}
-                    className="p-2.5 rounded-xl bg-[#FBF7F2] border border-[#E6D9CB] hover:bg-[#F4ECE2] cursor-pointer"
+                    className="p-2.5 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] hover:bg-slate-200 cursor-pointer"
                     title="Refresh data"
                   >
                     <RefreshCw
@@ -679,18 +666,17 @@ export function AdminClient({
                 <button
                   type="button"
                   onClick={openCreateModal}
-                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#9E6B43] hover:bg-[#835533] text-white text-sm font-semibold transition-colors cursor-pointer shadow-sm"
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#D99B16] hover:bg-[#B8820E] text-[#07163A] text-sm font-bold transition-colors cursor-pointer shadow-sm"
                 >
                   <Plus className="w-4 h-4" />
                   <span>Tambah Menu Baru</span>
                 </button>
               </div>
 
-              {/* Responsive Table (Fluid typography, full readability without truncating price/title) */}
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs sm:text-sm">
                   <thead>
-                    <tr className="border-b border-[#E6D9CB] text-[#6E5A4F] text-[11px] uppercase tracking-wider">
+                    <tr className="border-b border-[#DCE4EE] text-[#52627A] text-[11px] uppercase tracking-wider">
                       <th className="py-3 px-2 sm:px-3">Menu</th>
                       <th className="py-3 px-2 sm:px-3">Kategori</th>
                       <th className="py-3 px-2 sm:px-3">Harga</th>
@@ -698,21 +684,21 @@ export function AdminClient({
                       <th className="py-3 px-2 sm:px-3 text-right">Aksi</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#F4ECE2]">
+                  <tbody className="divide-y divide-[#F4F7FA]">
                     {menus.map((menu) => (
                       <tr
                         key={menu.id}
-                        className="hover:bg-[#FBF7F2] transition-colors"
+                        className="hover:bg-[#F4F7FA] transition-colors"
                       >
                         <td className="py-3 px-2 sm:px-3">
                           <div className="flex items-center gap-3">
                             <img
                               src={menu.image_url}
                               alt={menu.name}
-                              className="w-12 h-12 rounded-xl object-cover shrink-0 border border-[#E6D9CB] bg-[#F4ECE2]"
+                              className="w-12 h-12 rounded-xl object-cover shrink-0 border border-[#DCE4EE] bg-slate-100"
                             />
                             <div>
-                              <p className="font-semibold text-[#23150E] leading-snug">
+                              <p className="font-semibold text-[#0B2154] leading-snug">
                                 {menu.name}
                               </p>
                               <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
@@ -725,10 +711,10 @@ export function AdminClient({
                             </div>
                           </div>
                         </td>
-                        <td className="py-3 px-2 sm:px-3 text-[#6E5A4F] font-medium whitespace-nowrap">
+                        <td className="py-3 px-2 sm:px-3 text-[#52627A] font-medium whitespace-nowrap">
                           {menu.category}
                         </td>
-                        <td className="py-3 px-2 sm:px-3 font-mono font-bold text-[#23150E] whitespace-nowrap">
+                        <td className="py-3 px-2 sm:px-3 font-mono font-bold text-[#0B2154] whitespace-nowrap">
                           {formatRupiah(menu.price)}
                         </td>
                         <td className="py-3 px-2 sm:px-3">
@@ -749,7 +735,7 @@ export function AdminClient({
                             <button
                               type="button"
                               onClick={() => openEditModal(menu)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#F4ECE2] hover:bg-[#E6D9CB] text-[#23150E] text-xs font-semibold cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#F4F7FA] hover:bg-slate-200 text-[#0B2154] text-xs font-semibold cursor-pointer"
                             >
                               <Pencil className="w-3.5 h-3.5" />
                               <span className="hidden sm:inline">Edit</span>
@@ -779,19 +765,18 @@ export function AdminClient({
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: 0.2 }}
-              className="bg-white rounded-3xl border border-[#E6D9CB] p-4 sm:p-6 shadow-xs space-y-5"
+              className="bg-white rounded-3xl border border-[#DCE4EE] p-4 sm:p-6 shadow-xs space-y-5"
             >
-              {/* Backend Search & Filters */}
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <div className="relative min-w-[200px] flex-1 sm:flex-none">
-                    <Search className="w-4 h-4 text-[#6E5A4F] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <Search className="w-4 h-4 text-[#52627A] absolute left-3.5 top-1/2 -translate-y-1/2" />
                     <input
                       type="search"
                       value={orderSearch}
                       onChange={(e) => setOrderSearch(e.target.value)}
                       placeholder="Kode CW-... / pelanggan"
-                      className="w-full pl-10 pr-4 py-2 rounded-xl bg-[#FBF7F2] border border-[#E6D9CB] text-xs sm:text-sm"
+                      className="w-full pl-10 pr-4 py-2 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-xs sm:text-sm"
                     />
                   </div>
                   <select
@@ -800,7 +785,7 @@ export function AdminClient({
                       setOrderStatus(e.target.value);
                       setOrdersPage(1);
                     }}
-                    className="px-3 py-2 rounded-xl bg-[#FBF7F2] border border-[#E6D9CB] text-xs sm:text-sm font-semibold"
+                    className="px-3 py-2 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-xs sm:text-sm font-semibold"
                   >
                     <option value="ALL">Semua Status</option>
                     <option value="PAID">Lunas (PAID)</option>
@@ -813,7 +798,7 @@ export function AdminClient({
                       setOrderMethod(e.target.value);
                       setOrdersPage(1);
                     }}
-                    className="px-3 py-2 rounded-xl bg-[#FBF7F2] border border-[#E6D9CB] text-xs sm:text-sm font-semibold"
+                    className="px-3 py-2 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-xs sm:text-sm font-semibold"
                   >
                     <option value="ALL">Semua Metode</option>
                     <option value="TUNAI">Tunai</option>
@@ -827,7 +812,7 @@ export function AdminClient({
                       setOrderDate(e.target.value);
                       setOrdersPage(1);
                     }}
-                    className="px-3 py-2 rounded-xl bg-[#FBF7F2] border border-[#E6D9CB] text-xs sm:text-sm"
+                    className="px-3 py-2 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-xs sm:text-sm"
                   />
                 </div>
 
@@ -835,7 +820,7 @@ export function AdminClient({
                   <button
                     type="button"
                     onClick={() => void fetchOrders()}
-                    className="p-2.5 rounded-xl bg-[#FBF7F2] border border-[#E6D9CB] hover:bg-[#F4ECE2] cursor-pointer"
+                    className="p-2.5 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] hover:bg-slate-200 cursor-pointer"
                     title="Refresh laporan"
                   >
                     <RefreshCw
@@ -845,7 +830,7 @@ export function AdminClient({
                   <button
                     type="button"
                     onClick={handleExportCsv}
-                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#23150E] hover:bg-[#3D271C] text-white text-xs sm:text-sm font-semibold cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#0B2154] hover:bg-[#133275] text-white text-xs sm:text-sm font-semibold cursor-pointer"
                   >
                     <Download className="w-4 h-4" />
                     <span>Export CSV</span>
@@ -856,7 +841,7 @@ export function AdminClient({
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs sm:text-sm">
                   <thead>
-                    <tr className="border-b border-[#E6D9CB] text-[#6E5A4F] text-[11px] uppercase tracking-wider">
+                    <tr className="border-b border-[#DCE4EE] text-[#52627A] text-[11px] uppercase tracking-wider">
                       <th className="py-3 px-2 sm:px-3">Kode & Waktu</th>
                       <th className="py-3 px-2 sm:px-3">Pelanggan</th>
                       <th className="py-3 px-2 sm:px-3">Metode</th>
@@ -865,24 +850,24 @@ export function AdminClient({
                       <th className="py-3 px-2 sm:px-3 text-right">Struk</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#F4ECE2]">
+                  <tbody className="divide-y divide-[#F4F7FA]">
                     {orders.length === 0 ? (
                       <tr>
                         <td
                           colSpan={6}
-                          className="py-10 text-center text-[#6E5A4F]"
+                          className="py-10 text-center text-[#52627A]"
                         >
                           Belum ada transaksi yang sesuai filter.
                         </td>
                       </tr>
                     ) : (
                       orders.map((order) => (
-                        <tr key={order.id} className="hover:bg-[#FBF7F2]">
+                        <tr key={order.id} className="hover:bg-[#F4F7FA]">
                           <td className="py-3 px-2 sm:px-3">
-                            <p className="font-mono font-bold text-[#23150E]">
+                            <p className="font-mono font-bold text-[#0B2154]">
                               {order.order_code}
                             </p>
-                            <p className="font-mono text-[11px] text-[#6E5A4F]">
+                            <p className="font-mono text-[11px] text-[#52627A]">
                               {formatJakartaDateTime(
                                 order.paid_at ?? order.created_at
                               )}
@@ -890,7 +875,7 @@ export function AdminClient({
                           </td>
                           <td className="py-3 px-2 sm:px-3">
                             <p className="font-semibold">{order.customer_name}</p>
-                            <p className="text-[11px] text-[#6E5A4F]">
+                            <p className="text-[11px] text-[#52627A]">
                               {order.order_type}
                               {order.table_number ? ` • ${order.table_number}` : ''}
                             </p>
@@ -918,7 +903,7 @@ export function AdminClient({
                             <button
                               type="button"
                               onClick={() => setReceiptOrder(order)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#F4ECE2] hover:bg-[#E6D9CB] text-xs font-semibold cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#F4F7FA] hover:bg-slate-200 text-xs font-semibold cursor-pointer"
                             >
                               <Eye className="w-3.5 h-3.5" />
                               <span>Lihat</span>
@@ -932,8 +917,8 @@ export function AdminClient({
               </div>
 
               {ordersTotalPages > 1 && (
-                <div className="pt-4 border-t border-[#E6D9CB] flex items-center justify-between text-xs">
-                  <span className="text-[#6E5A4F]">
+                <div className="pt-4 border-t border-[#DCE4EE] flex items-center justify-between text-xs">
+                  <span className="text-[#52627A]">
                     Halaman {ordersPage} dari {ordersTotalPages} ({ordersTotal}{' '}
                     transaksi)
                   </span>
@@ -942,7 +927,7 @@ export function AdminClient({
                       type="button"
                       disabled={ordersPage <= 1}
                       onClick={() => setOrdersPage((p) => Math.max(1, p - 1))}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#E6D9CB] disabled:opacity-40 cursor-pointer"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#DCE4EE] disabled:opacity-40 cursor-pointer"
                     >
                       <ChevronLeft className="w-3.5 h-3.5" /> Prev
                     </button>
@@ -952,7 +937,7 @@ export function AdminClient({
                       onClick={() =>
                         setOrdersPage((p) => Math.min(ordersTotalPages, p + 1))
                       }
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#E6D9CB] disabled:opacity-40 cursor-pointer"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#DCE4EE] disabled:opacity-40 cursor-pointer"
                     >
                       Next <ChevronRight className="w-3.5 h-3.5" />
                     </button>
@@ -973,7 +958,7 @@ export function AdminClient({
             >
               <form
                 onSubmit={handleSaveSettings}
-                className="lg:col-span-8 bg-white rounded-3xl border border-[#E6D9CB] p-6 space-y-4 shadow-xs"
+                className="lg:col-span-8 bg-white rounded-3xl border border-[#DCE4EE] p-6 space-y-4 shadow-xs"
               >
                 <h2 className="font-display text-xl font-bold">
                   Pengaturan Toko 24 Jam & Pembayaran
@@ -981,7 +966,7 @@ export function AdminClient({
 
                 <div className="grid sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-semibold text-[#6E5A4F] mb-1">
+                    <label className="block text-xs font-semibold text-[#52627A] mb-1">
                       Nama Kedai
                     </label>
                     <input
@@ -990,11 +975,11 @@ export function AdminClient({
                       onChange={(e) =>
                         setSettings({ ...settings, store_name: e.target.value })
                       }
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#FBF7F2] border border-[#E6D9CB] text-sm"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-sm"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#6E5A4F] mb-1">
+                    <label className="block text-xs font-semibold text-[#52627A] mb-1">
                       Label Jam Operasional
                     </label>
                     <input
@@ -1006,13 +991,13 @@ export function AdminClient({
                           operating_hours_label: e.target.value,
                         })
                       }
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#FBF7F2] border border-[#E6D9CB] text-sm"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-sm"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#6E5A4F] mb-1">
+                  <label className="block text-xs font-semibold text-[#52627A] mb-1">
                     Informasi Rekening Transfer
                   </label>
                   <input
@@ -1021,13 +1006,13 @@ export function AdminClient({
                     onChange={(e) =>
                       setSettings({ ...settings, bank_info: e.target.value })
                     }
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#FBF7F2] border border-[#E6D9CB] text-sm"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-sm"
                   />
                 </div>
 
                 <div className="grid sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-semibold text-[#6E5A4F] mb-1">
+                    <label className="block text-xs font-semibold text-[#52627A] mb-1">
                       Alamat Outlet
                     </label>
                     <input
@@ -1036,11 +1021,11 @@ export function AdminClient({
                       onChange={(e) =>
                         setSettings({ ...settings, address: e.target.value })
                       }
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#FBF7F2] border border-[#E6D9CB] text-sm"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-sm"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#6E5A4F] mb-1">
+                    <label className="block text-xs font-semibold text-[#52627A] mb-1">
                       Telepon / WhatsApp
                     </label>
                     <input
@@ -1049,19 +1034,19 @@ export function AdminClient({
                       onChange={(e) =>
                         setSettings({ ...settings, phone: e.target.value })
                       }
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#FBF7F2] border border-[#E6D9CB] text-sm"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-sm"
                     />
                   </div>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-[#FBF7F2] border border-[#E6D9CB] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="p-4 rounded-2xl bg-[#F4F7FA] border border-[#DCE4EE] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div>
                     <p className="text-sm font-semibold">Upload Gambar QRIS Toko</p>
-                    <p className="text-xs text-[#6E5A4F] mt-0.5">
+                    <p className="text-xs text-[#52627A] mt-0.5">
                       Gambar QRIS ini muncul otomatis saat kasir memilih metode bayar QRIS.
                     </p>
                   </div>
-                  <label className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#23150E] text-white text-xs font-semibold cursor-pointer hover:bg-[#3D271C] shrink-0">
+                  <label className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#0B2154] text-white text-xs font-semibold cursor-pointer hover:bg-[#133275] shrink-0">
                     <Upload className="w-4 h-4" />
                     <span>{uploadingQris ? 'Mengunggah...' : 'Upload QRIS'}</span>
                     <input
@@ -1077,7 +1062,7 @@ export function AdminClient({
                 <button
                   type="submit"
                   disabled={savingSettings}
-                  className="px-6 py-3 rounded-xl bg-[#9E6B43] hover:bg-[#835533] disabled:opacity-60 text-white text-sm font-semibold cursor-pointer"
+                  className="px-6 py-3 rounded-xl bg-[#D99B16] hover:bg-[#B8820E] disabled:opacity-60 text-[#07163A] text-sm font-bold cursor-pointer"
                 >
                   {savingSettings ? 'Menyimpan...' : 'Simpan Pengaturan Toko'}
                 </button>
@@ -1085,19 +1070,19 @@ export function AdminClient({
 
               <form
                 onSubmit={handleChangePassword}
-                className="lg:col-span-4 bg-white rounded-3xl border border-[#E6D9CB] p-6 space-y-4 shadow-xs h-fit"
+                className="lg:col-span-4 bg-white rounded-3xl border border-[#DCE4EE] p-6 space-y-4 shadow-xs h-fit"
               >
                 <div className="flex items-center gap-2">
-                  <KeyRound className="w-5 h-5 text-[#9E6B43]" />
+                  <KeyRound className="w-5 h-5 text-[#D99B16]" />
                   <h2 className="font-display text-xl font-bold">
                     Keamanan Akun
                   </h2>
                 </div>
-                <p className="text-xs text-[#6E5A4F]">
+                <p className="text-xs text-[#52627A]">
                   Ubah password akun Admin ({adminEmail}) kapan saja.
                 </p>
                 <div>
-                  <label className="block text-xs font-semibold text-[#6E5A4F] mb-1">
+                  <label className="block text-xs font-semibold text-[#52627A] mb-1">
                     Password Baru (min. 8 karakter)
                   </label>
                   <input
@@ -1107,13 +1092,13 @@ export function AdminClient({
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     placeholder="Password baru..."
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#FBF7F2] border border-[#E6D9CB] text-sm"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-sm"
                   />
                 </div>
                 <button
                   type="submit"
                   disabled={savingPassword}
-                  className="w-full py-2.5 px-4 rounded-xl bg-[#23150E] hover:bg-[#3D271C] disabled:opacity-60 text-white text-sm font-semibold cursor-pointer"
+                  className="w-full py-2.5 px-4 rounded-xl bg-[#0B2154] hover:bg-[#133275] disabled:opacity-60 text-white text-sm font-semibold cursor-pointer"
                 >
                   {savingPassword ? 'Memperbarui...' : 'Perbarui Password'}
                 </button>
@@ -1123,7 +1108,6 @@ export function AdminClient({
         </AnimatePresence>
       </main>
 
-      {/* Add / Edit Menu Modal (Harga & Gambar) */}
       <AnimatePresence>
         {menuModalOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
@@ -1131,9 +1115,9 @@ export function AdminClient({
               initial={{ opacity: 0, scale: 0.95, y: 12 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 12 }}
-              className="w-full max-w-lg bg-white rounded-3xl shadow-2xl border border-[#E6D9CB] overflow-hidden"
+              className="w-full max-w-lg bg-white rounded-3xl shadow-2xl border border-[#DCE4EE] overflow-hidden"
             >
-              <div className="flex items-center justify-between px-6 py-4 bg-[#23150E] text-[#FBF7F2]">
+              <div className="flex items-center justify-between px-6 py-4 bg-[#0B2154] text-white">
                 <h3 className="font-display text-lg font-bold">
                   {editingMenu ? `Edit Menu: ${editingMenu.name}` : 'Tambah Menu Baru'}
                 </h3>
@@ -1152,12 +1136,12 @@ export function AdminClient({
               >
                 <div className="flex items-center gap-4">
                   <img
-                    src={formImageUrl || '/images/menu/caffe-latte.jpg'}
+                    src={formImageUrl || '/images/menu/kopi-susu-sahabat.png'}
                     alt="Preview menu"
-                    className="w-20 h-20 rounded-2xl object-cover border border-[#E6D9CB] shrink-0 bg-[#F4ECE2]"
+                    className="w-20 h-20 rounded-2xl object-cover border border-[#DCE4EE] shrink-0 bg-slate-100"
                   />
                   <div className="flex-1 space-y-2">
-                    <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#9E6B43] hover:bg-[#835533] text-white text-xs font-semibold cursor-pointer">
+                    <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#D99B16] hover:bg-[#B8820E] text-[#07163A] text-xs font-bold cursor-pointer">
                       <Upload className="w-3.5 h-3.5" />
                       <span>
                         {uploadingImage
@@ -1177,14 +1161,13 @@ export function AdminClient({
                       value={formImageUrl}
                       onChange={(e) => setFormImageUrl(e.target.value)}
                       placeholder="Atau tempel URL gambar..."
-                      className="w-full px-3 py-1.5 rounded-lg bg-[#FBF7F2] border border-[#E6D9CB] text-xs"
+                      className="w-full px-3 py-1.5 rounded-lg bg-[#F4F7FA] border border-[#DCE4EE] text-xs"
                     />
                   </div>
                 </div>
 
-                {/* Preset Gambar Canva/Studio */}
                 <div>
-                  <p className="text-[11px] font-semibold text-[#6E5A4F] mb-1.5">
+                  <p className="text-[11px] font-semibold text-[#52627A] mb-1.5">
                     Pilih Cepat Foto Bawaan / Canva:
                   </p>
                   <div className="flex flex-wrap gap-1.5">
@@ -1195,8 +1178,8 @@ export function AdminClient({
                         onClick={() => setFormImageUrl(p.url)}
                         className={`px-2.5 py-1 rounded-lg text-[11px] border cursor-pointer ${
                           formImageUrl === p.url
-                            ? 'bg-[#23150E] text-white border-[#23150E]'
-                            : 'bg-[#FBF7F2] text-[#6E5A4F] border-[#E6D9CB]'
+                            ? 'bg-[#0B2154] text-white border-[#0B2154]'
+                            : 'bg-[#F4F7FA] text-[#52627A] border-[#DCE4EE]'
                         }`}
                       >
                         {p.label}
@@ -1207,7 +1190,7 @@ export function AdminClient({
 
                 <div className="grid sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-[#6E5A4F] mb-1">
+                    <label className="block text-xs font-semibold text-[#52627A] mb-1">
                       Nama Menu
                     </label>
                     <input
@@ -1215,12 +1198,12 @@ export function AdminClient({
                       required
                       value={formName}
                       onChange={(e) => setFormName(e.target.value)}
-                      placeholder="Contoh: Hazelnut Latte"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#FBF7F2] border border-[#E6D9CB] text-sm"
+                      placeholder="Contoh: Kopi Susu Sahabat"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-sm"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#6E5A4F] mb-1">
+                    <label className="block text-xs font-semibold text-[#52627A] mb-1">
                       Kategori
                     </label>
                     <select
@@ -1228,7 +1211,7 @@ export function AdminClient({
                       onChange={(e) =>
                         setFormCategory(e.target.value as MenuItem['category'])
                       }
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#FBF7F2] border border-[#E6D9CB] text-sm font-semibold"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-sm font-semibold"
                     >
                       <option value="Coffee">Coffee</option>
                       <option value="Non-Coffee">Non-Coffee</option>
@@ -1239,7 +1222,7 @@ export function AdminClient({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#6E5A4F] mb-1">
+                  <label className="block text-xs font-semibold text-[#52627A] mb-1">
                     Harga Jual (Rupiah)
                   </label>
                   <input
@@ -1249,12 +1232,12 @@ export function AdminClient({
                     required
                     value={formPrice}
                     onChange={(e) => setFormPrice(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#FBF7F2] border border-[#E6D9CB] font-mono text-sm font-bold"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] font-mono text-sm font-bold"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#6E5A4F] mb-1">
+                  <label className="block text-xs font-semibold text-[#52627A] mb-1">
                     Deskripsi Singkat
                   </label>
                   <textarea
@@ -1262,7 +1245,7 @@ export function AdminClient({
                     value={formDescription}
                     onChange={(e) => setFormDescription(e.target.value)}
                     placeholder="Deskripsi cita rasa menu..."
-                    className="w-full px-3.5 py-2 rounded-xl bg-[#FBF7F2] border border-[#E6D9CB] text-sm"
+                    className="w-full px-3.5 py-2 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-sm"
                   />
                 </div>
 
@@ -1272,7 +1255,7 @@ export function AdminClient({
                       type="checkbox"
                       checked={formPopular}
                       onChange={(e) => setFormPopular(e.target.checked)}
-                      className="w-4 h-4 accent-[#9E6B43]"
+                      className="w-4 h-4 accent-[#0B2154]"
                     />
                     <span>Tampilkan di Popular Picks</span>
                   </label>
@@ -1281,24 +1264,24 @@ export function AdminClient({
                       type="checkbox"
                       checked={formAvailable}
                       onChange={(e) => setFormAvailable(e.target.checked)}
-                      className="w-4 h-4 accent-[#9E6B43]"
+                      className="w-4 h-4 accent-[#0B2154]"
                     />
                     <span>Stok Tersedia</span>
                   </label>
                 </div>
 
-                <div className="flex items-center gap-3 pt-3 border-t border-[#E6D9CB]">
+                <div className="flex items-center gap-3 pt-3 border-t border-[#DCE4EE]">
                   <button
                     type="button"
                     onClick={() => setMenuModalOpen(false)}
-                    className="flex-1 py-2.5 rounded-xl border border-[#E6D9CB] text-sm font-semibold cursor-pointer"
+                    className="flex-1 py-2.5 rounded-xl border border-[#DCE4EE] text-sm font-semibold cursor-pointer"
                   >
                     Batal
                   </button>
                   <button
                     type="submit"
                     disabled={savingMenu || uploadingImage}
-                    className="flex-1 py-2.5 rounded-xl bg-[#9E6B43] hover:bg-[#835533] disabled:opacity-60 text-white text-sm font-semibold cursor-pointer"
+                    className="flex-1 py-2.5 rounded-xl bg-[#D99B16] hover:bg-[#B8820E] disabled:opacity-60 text-[#07163A] text-sm font-bold cursor-pointer"
                   >
                     {savingMenu ? 'Menyimpan...' : 'Simpan Menu'}
                   </button>
@@ -1309,7 +1292,6 @@ export function AdminClient({
         )}
       </AnimatePresence>
 
-      {/* Delete Menu Confirmation Modal */}
       <AnimatePresence>
         {deleteTarget && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-xs">
@@ -1317,19 +1299,19 @@ export function AdminClient({
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-sm bg-white rounded-2xl p-6 shadow-2xl border border-[#E6D9CB] space-y-4"
+              className="w-full max-w-sm bg-white rounded-2xl p-6 shadow-2xl border border-[#DCE4EE] space-y-4"
             >
-              <h3 className="font-display text-lg font-bold text-[#23150E]">
+              <h3 className="font-display text-lg font-bold text-[#0B2154]">
                 Hapus Menu?
               </h3>
-              <p className="text-sm text-[#6E5A4F]">
+              <p className="text-sm text-[#52627A]">
                 Menu <strong>{deleteTarget.name}</strong> akan dihapus dari daftar aktif. Riwayat transaksi lama tetap tersimpan aman.
               </p>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setDeleteTarget(null)}
-                  className="flex-1 py-2.5 rounded-xl border border-[#E6D9CB] text-sm font-semibold cursor-pointer"
+                  className="flex-1 py-2.5 rounded-xl border border-[#DCE4EE] text-sm font-semibold cursor-pointer"
                 >
                   Batal
                 </button>

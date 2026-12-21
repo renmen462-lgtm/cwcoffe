@@ -22,9 +22,9 @@ const jetbrains = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "CW Coffee — Good Coffee, Better Days • Open 24 Hours",
+  title: "CW Coffee & Eatery — #SemangatTiadaBatas • Open 24 Hours",
   description:
-    "CW Coffee POS & Landing Page. Kopi artisan, pastry hangat, dan sistem pemesanan & kasir 24 jam penuh.",
+    "Aplikasi Kasir POS & Landing Page resmi CW Coffee & Eatery. Buka 24 Jam, kopi artisan, menu Tunjangan Produktif, dan pembayaran cepat.",
 };
 
 export default function RootLayout({
@@ -37,7 +37,7 @@ export default function RootLayout({
       lang="id"
       className={`${playfair.variable} ${jakarta.variable} ${jetbrains.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-[#FBF7F2] text-[#23150E]">
+      <body className="min-h-full flex flex-col bg-[#F4F7FA] text-[#0B2154]">
         <ToastProvider>{children}</ToastProvider>
       </body>
     </html>

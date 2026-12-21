@@ -56,11 +56,11 @@ function LoginFormInner() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#23150E] text-[#FBF7F2] relative overflow-hidden">
-      <div className="absolute inset-0 opacity-20">
+    <div className="min-h-screen flex flex-col bg-[#07163A] text-white relative overflow-hidden">
+      <div className="absolute inset-0 opacity-25">
         <img
-          src="/images/canva/hero-banner.png"
-          alt="CW Coffee"
+          src="/images/brand/cw-outlet-courtyard.jpg"
+          alt="CW Coffee Outlet"
           className="w-full h-full object-cover"
         />
       </div>
@@ -83,32 +83,34 @@ function LoginFormInner() {
           initial={{ opacity: 0, y: 16, scale: 0.98 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{ duration: 0.35 }}
-          className="w-full max-w-md bg-[#FBF7F2] text-[#23150E] rounded-3xl p-7 sm:p-8 shadow-2xl border border-[#E6D9CB]"
+          className="w-full max-w-md bg-white text-[#0B2154] rounded-3xl p-7 sm:p-8 shadow-2xl border border-[#DCE4EE]"
         >
           <div className="flex items-center justify-between mb-6">
             <div>
-              <span className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-widest font-semibold text-[#9E6B43]">
+              <span className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-widest font-bold text-[#B8820E]">
                 <Clock className="w-3.5 h-3.5" /> CW Coffee 24 Jam
               </span>
               <h1 className="font-display text-2xl sm:text-3xl font-bold mt-1">
                 Login Admin & Kasir
               </h1>
             </div>
-            <div className="w-11 h-11 rounded-2xl bg-[#23150E] text-[#D9A273] flex items-center justify-center">
-              <Lock className="w-5 h-5" />
-            </div>
+            <img
+              src="/images/brand/cw-logo.png"
+              alt="CW Coffee"
+              className="w-12 h-12 rounded-2xl object-cover shadow-sm border border-[#D99B16]/40"
+            />
           </div>
 
           <form onSubmit={handleLogin} className="space-y-4">
             <div>
               <label
                 htmlFor="login-email"
-                className="block text-xs font-semibold text-[#6E5A4F] mb-1.5"
+                className="block text-xs font-semibold text-[#52627A] mb-1.5"
               >
                 Email Admin / Kasir
               </label>
               <div className="relative">
-                <Mail className="w-4 h-4 text-[#6E5A4F] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <Mail className="w-4 h-4 text-[#52627A] absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   id="login-email"
                   type="email"
@@ -116,7 +118,7 @@ function LoginFormInner() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="admin@cwcoffee.id"
-                  className="w-full pl-10 pr-4 py-3 rounded-xl bg-white border border-[#E6D9CB] text-sm focus:outline-none focus:ring-2 focus:ring-[#9E6B43]"
+                  className="w-full pl-10 pr-4 py-3 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-sm focus:outline-none focus:ring-2 focus:ring-[#D99B16]"
                 />
               </div>
             </div>
@@ -124,12 +126,12 @@ function LoginFormInner() {
             <div>
               <label
                 htmlFor="login-password"
-                className="block text-xs font-semibold text-[#6E5A4F] mb-1.5"
+                className="block text-xs font-semibold text-[#52627A] mb-1.5"
               >
                 Password
               </label>
               <div className="relative">
-                <Lock className="w-4 h-4 text-[#6E5A4F] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <Lock className="w-4 h-4 text-[#52627A] absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   id="login-password"
                   type="password"
@@ -137,7 +139,7 @@ function LoginFormInner() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Masukkan password..."
-                  className="w-full pl-10 pr-4 py-3 rounded-xl bg-white border border-[#E6D9CB] text-sm focus:outline-none focus:ring-2 focus:ring-[#9E6B43]"
+                  className="w-full pl-10 pr-4 py-3 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-sm focus:outline-none focus:ring-2 focus:ring-[#D99B16]"
                 />
               </div>
             </div>
@@ -145,15 +147,15 @@ function LoginFormInner() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-5 rounded-xl bg-[#9E6B43] hover:bg-[#835533] disabled:opacity-60 text-white text-sm font-semibold transition-all cursor-pointer shadow-md mt-2"
+              className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-5 rounded-xl bg-[#0B2154] hover:bg-[#133275] disabled:opacity-60 text-white text-sm font-semibold transition-all cursor-pointer shadow-md mt-2"
             >
-              <LogIn className="w-4 h-4" />
+              <LogIn className="w-4 h-4 text-[#F3C969]" />
               <span>{loading ? 'Memverifikasi...' : 'Masuk ke Kasir & Admin'}</span>
             </button>
           </form>
 
-          <p className="text-[11px] text-center text-[#6E5A4F] mt-6">
-            Terhubung ke Supabase Auth (Region Singapore) • Sesi terenkripsi HTTP-only
+          <p className="text-[11px] text-center text-[#52627A] mt-6">
+            #SemangatTiadaBatas • Terhubung ke Supabase Auth Singapore
           </p>
         </motion.div>
       </main>
@@ -165,7 +167,7 @@ export default function LoginPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen flex items-center justify-center bg-[#23150E] text-[#FBF7F2] text-sm">
+        <div className="min-h-screen flex items-center justify-center bg-[#07163A] text-white text-sm">
           Memuat halaman login...
         </div>
       }

@@ -10,44 +10,31 @@ export function BrandLogo({
   return (
     <div className="inline-flex items-center gap-2.5 select-none">
       <div
-        className={`relative flex items-center justify-center w-9 h-9 rounded-full border ${
-          light
-            ? 'bg-[#3D271C] border-[#9E6B43]/60 text-[#FBF7F2]'
-            : 'bg-[#23150E] border-[#9E6B43] text-[#FBF7F2]'
-        } shadow-sm`}
+        className={`relative w-10 h-10 rounded-xl overflow-hidden shrink-0 shadow-sm border ${
+          light ? 'border-[#D99B16]/60' : 'border-[#0B2154]/20'
+        }`}
       >
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.75"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          className="w-5 h-5"
-          aria-hidden="true"
-        >
-          <path d="M17 8h1a4 4 0 1 1 0 8h-1" />
-          <path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z" />
-          <path d="M6 2c0 1.4 1.2 1.6 1.2 3" />
-          <path d="M10 2c0 1.4 1.2 1.6 1.2 3" />
-          <path d="M14 2c0 1.4 1.2 1.6 1.2 3" />
-        </svg>
+        <img
+          src="/images/brand/cw-logo.png"
+          alt="Logo CW Coffee & Eatery"
+          className="w-full h-full object-cover"
+        />
       </div>
       <div className="leading-tight">
         <span
           className={`font-display text-base sm:text-lg font-bold tracking-wide block ${
-            light ? 'text-[#FBF7F2]' : 'text-[#23150E]'
+            light ? 'text-white' : 'text-[#0B2154]'
           }`}
         >
           CW COFFEE
         </span>
         {!compact && (
           <span
-            className={`text-[10px] uppercase tracking-[0.18em] block ${
-              light ? 'text-[#D6B99B]' : 'text-[#6E5A4F]'
+            className={`text-[10px] uppercase tracking-[0.18em] font-semibold block ${
+              light ? 'text-[#F3C969]' : 'text-[#52627A]'
             }`}
           >
-            Coffee • Food • 24 Hours
+            Coffee & Eatery • 24 Hours
           </span>
         )}
       </div>

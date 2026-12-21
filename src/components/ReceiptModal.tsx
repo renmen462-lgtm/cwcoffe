@@ -17,7 +17,7 @@ interface ReceiptModalProps {
 
 export function ReceiptModal({
   order,
-  storeName = 'CW Coffee',
+  storeName = 'CW Coffee & Eatery',
   storeAddress = 'Jl. Kopi Nusantara No. 24, Jakarta Selatan',
   storePhone = '+62 812-2400-2026',
   onClose,
@@ -50,7 +50,7 @@ export function ReceiptModal({
           ]
         : []),
       `Status: ${order.status}`,
-      'Terima kasih telah berkunjung ke CW Coffee!',
+      '#SemangatTiadaBatas • Terima kasih!',
     ];
     try {
       await navigator.clipboard.writeText(lines.join('\n'));
@@ -68,17 +68,17 @@ export function ReceiptModal({
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95, y: 12 }}
           transition={{ duration: 0.2 }}
-          className="relative w-full max-w-md bg-white rounded-2xl shadow-2xl border border-[#E6D9CB] overflow-hidden"
+          className="relative w-full max-w-md bg-white rounded-2xl shadow-2xl border border-[#DCE4EE] overflow-hidden"
         >
-          <div className="no-print flex items-center justify-between px-5 py-4 bg-[#23150E] text-[#FBF7F2]">
+          <div className="no-print flex items-center justify-between px-5 py-4 bg-[#0B2154] text-white">
             <div className="flex items-center gap-2">
-              <CheckCircle2 className="w-5 h-5 text-[#D9A273]" />
+              <CheckCircle2 className="w-5 h-5 text-[#F3C969]" />
               <span className="font-semibold text-sm">Struk Digital CW Coffee</span>
             </div>
             <button
               type="button"
               onClick={onClose}
-              className="p-1 rounded-lg hover:bg-white/10 transition-colors"
+              className="p-1 rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
               aria-label="Tutup struk"
             >
               <X className="w-4 h-4" />
@@ -87,34 +87,39 @@ export function ReceiptModal({
 
           <div
             id="cw-printable-receipt"
-            className="p-6 text-[#23150E] text-sm max-h-[70vh] overflow-y-auto"
+            className="p-6 text-[#0B2154] text-sm max-h-[70vh] overflow-y-auto"
           >
-            <div className="text-center border-b border-dashed border-[#D6C5B3] pb-4 mb-4">
+            <div className="text-center border-b border-dashed border-[#CBD5E1] pb-4 mb-4">
+              <img
+                src="/images/brand/cw-logo.png"
+                alt="CW Coffee"
+                className="w-12 h-12 mx-auto rounded-xl object-cover mb-2 border border-[#D99B16]/40"
+              />
               <h3 className="font-display text-xl font-bold tracking-wide uppercase">
                 {storeName}
               </h3>
-              <p className="text-[11px] uppercase tracking-widest text-[#9E6B43] font-semibold mt-0.5 flex items-center justify-center gap-1">
+              <p className="text-[11px] uppercase tracking-widest text-[#B8820E] font-bold mt-0.5 flex items-center justify-center gap-1">
                 <Clock className="w-3 h-3" /> Open 24 Hours
               </p>
-              <p className="text-xs text-[#6E5A4F] mt-1">{storeAddress}</p>
-              <p className="text-xs text-[#6E5A4F]">{storePhone}</p>
+              <p className="text-xs text-[#52627A] mt-1">{storeAddress}</p>
+              <p className="text-xs text-[#52627A]">{storePhone}</p>
             </div>
 
-            <div className="space-y-1.5 text-xs border-b border-dashed border-[#D6C5B3] pb-3 mb-3">
+            <div className="space-y-1.5 text-xs border-b border-dashed border-[#CBD5E1] pb-3 mb-3">
               <div className="flex justify-between gap-2">
-                <span className="text-[#6E5A4F]">No. Order</span>
-                <span className="font-mono font-bold text-[#23150E]">
+                <span className="text-[#52627A]">No. Order</span>
+                <span className="font-mono font-bold text-[#0B2154]">
                   {order.order_code}
                 </span>
               </div>
               <div className="flex justify-between gap-2">
-                <span className="text-[#6E5A4F]">Waktu (WIB)</span>
+                <span className="text-[#52627A]">Waktu (WIB)</span>
                 <span className="font-mono">
                   {formatJakartaDateTime(order.paid_at ?? order.created_at)}
                 </span>
               </div>
               <div className="flex justify-between gap-2">
-                <span className="text-[#6E5A4F]">Pelanggan</span>
+                <span className="text-[#52627A]">Pelanggan</span>
                 <span className="font-medium text-right">
                   {order.customer_name} • {order.order_type}
                   {order.table_number ? ` (${order.table_number})` : ''}
@@ -122,21 +127,21 @@ export function ReceiptModal({
               </div>
               {order.cashier_name && (
                 <div className="flex justify-between gap-2">
-                  <span className="text-[#6E5A4F]">Kasir</span>
+                  <span className="text-[#52627A]">Kasir</span>
                   <span>{order.cashier_name}</span>
                 </div>
               )}
             </div>
 
-            <div className="space-y-2 border-b border-dashed border-[#D6C5B3] pb-3 mb-3">
+            <div className="space-y-2 border-b border-dashed border-[#CBD5E1] pb-3 mb-3">
               {lineItems.map((item, idx) => (
                 <div
                   key={`${item.menu_name}-${idx}`}
                   className="flex items-start justify-between gap-3 text-xs"
                 >
                   <div>
-                    <p className="font-semibold text-[#23150E]">{item.menu_name}</p>
-                    <p className="text-[#6E5A4F] font-mono">
+                    <p className="font-semibold text-[#0B2154]">{item.menu_name}</p>
+                    <p className="text-[#52627A] font-mono">
                       {item.quantity} x {formatRupiah(item.unit_price)}
                     </p>
                   </div>
@@ -148,23 +153,23 @@ export function ReceiptModal({
             </div>
 
             <div className="space-y-1.5 text-xs">
-              <div className="flex justify-between text-base font-bold text-[#23150E]">
+              <div className="flex justify-between text-base font-bold text-[#0B2154]">
                 <span>TOTAL</span>
                 <span className="font-mono">{formatRupiah(order.total_amount)}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-[#6E5A4F]">Metode Bayar</span>
+                <span className="text-[#52627A]">Metode Bayar</span>
                 <span className="font-semibold">{order.payment_method}</span>
               </div>
               {order.payment_method === 'TUNAI' && (
                 <>
                   <div className="flex justify-between">
-                    <span className="text-[#6E5A4F]">Tunai Diterima</span>
+                    <span className="text-[#52627A]">Tunai Diterima</span>
                     <span className="font-mono">
                       {formatRupiah(order.cash_received)}
                     </span>
                   </div>
-                  <div className="flex justify-between font-bold text-[#2E6F40]">
+                  <div className="flex justify-between font-bold text-emerald-700">
                     <span>Kembalian</span>
                     <span className="font-mono">
                       {formatRupiah(order.change_amount)}
@@ -173,7 +178,7 @@ export function ReceiptModal({
                 </>
               )}
               <div className="flex justify-between pt-1">
-                <span className="text-[#6E5A4F]">Status</span>
+                <span className="text-[#52627A]">Status</span>
                 <span
                   className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
                     order.status === 'PAID'
@@ -187,22 +192,22 @@ export function ReceiptModal({
             </div>
 
             {order.notes && (
-              <div className="mt-3 p-2.5 rounded-lg bg-[#FBF7F2] border border-[#E6D9CB] text-xs text-[#6E5A4F]">
-                <span className="font-semibold text-[#23150E]">Catatan:</span>{' '}
+              <div className="mt-3 p-2.5 rounded-lg bg-[#F4F7FA] border border-[#DCE4EE] text-xs text-[#52627A]">
+                <span className="font-semibold text-[#0B2154]">Catatan:</span>{' '}
                 {order.notes}
               </div>
             )}
 
-            <p className="text-center text-[11px] text-[#6E5A4F] mt-5 pt-3 border-t border-[#E6D9CB]">
-              Good Coffee, Better Days — Terima kasih!
+            <p className="text-center text-[11px] text-[#52627A] mt-5 pt-3 border-t border-[#DCE4EE]">
+              #SemangatTiadaBatas — @cwcoffee.id
             </p>
           </div>
 
-          <div className="no-print flex items-center gap-2.5 px-5 py-4 bg-[#FBF7F2] border-t border-[#E6D9CB]">
+          <div className="no-print flex items-center gap-2.5 px-5 py-4 bg-[#F4F7FA] border-t border-[#DCE4EE]">
             <button
               type="button"
               onClick={handleCopy}
-              className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-[#D6C5B3] bg-white text-[#23150E] text-sm font-semibold hover:bg-[#F4ECE2] transition-colors cursor-pointer"
+              className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-[#DCE4EE] bg-white text-[#0B2154] text-sm font-semibold hover:bg-slate-100 transition-colors cursor-pointer"
             >
               <Copy className="w-4 h-4" />
               Salin Struk
@@ -210,7 +215,7 @@ export function ReceiptModal({
             <button
               type="button"
               onClick={() => window.print()}
-              className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#9E6B43] text-white text-sm font-semibold hover:bg-[#835533] transition-colors cursor-pointer shadow-sm"
+              className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#D99B16] hover:bg-[#B8820E] text-[#07163A] text-sm font-bold transition-colors cursor-pointer shadow-sm"
             >
               <Printer className="w-4 h-4" />
               Cetak Struk
