@@ -1735,6 +1735,29 @@ export function AdminClient({
                       className="w-full px-3.5 py-2 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-sm"
                     />
                   </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#52627A] mb-1">
+                      Daftar Judul Efek Ketik Bergantian (1 baris = 1 kalimat)
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={(
+                        cms.hero_typing_phrases ??
+                        DEFAULT_LANDING_CONFIG.hero_typing_phrases ??
+                        []
+                      ).join('\n')}
+                      onChange={(e) =>
+                        setCms({
+                          ...cms,
+                          hero_typing_phrases: e.target.value
+                            .split('\n')
+                            .map((line) => line.trim()),
+                        })
+                      }
+                      placeholder="Better Productivity&#10;Open 24 Hours Non-Stop&#10;Tunjangan Produktif 12K"
+                      className="w-full px-3.5 py-2 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] font-mono text-xs"
+                    />
+                  </div>
                 </div>
 
                 <div className="lg:col-span-5 space-y-3">

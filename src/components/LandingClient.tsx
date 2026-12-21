@@ -42,6 +42,7 @@ import { formatRupiah } from '@/lib/format';
 import { resolveMenuVariantSelection } from '@/lib/menu-options';
 import { BrandLogo } from '@/components/BrandLogo';
 import { CartDrawer, CartEntry } from '@/components/CartDrawer';
+import { HeroTypingText } from '@/components/HeroTypingText';
 import { MenuVariantModal } from '@/components/MenuVariantModal';
 import { MenuWheelSwitcher } from '@/components/MenuWheelSwitcher';
 import { ReceiptModal } from '@/components/ReceiptModal';
@@ -83,6 +84,17 @@ export function LandingClient({
     Array.isArray(cms.gallery) && cms.gallery.length > 0
       ? cms.gallery
       : DEFAULT_LANDING_CONFIG.gallery;
+
+  const typingPhrases = (() => {
+    const rawList =
+      Array.isArray(cms.hero_typing_phrases) && cms.hero_typing_phrases.length > 0
+        ? cms.hero_typing_phrases
+        : DEFAULT_LANDING_CONFIG.hero_typing_phrases ?? [];
+    const merged = [cms.hero_highlight, ...rawList]
+      .map((s) => (s ?? '').trim())
+      .filter(Boolean);
+    return Array.from(new Set(merged));
+  })();
 
   const [jakartaClock, setJakartaClock] = useState<string>('--:--:--');
   const [soundMuted, toggleSoundMuted] = useSoundMuted();
@@ -745,54 +757,73 @@ export function LandingClient({
         </AnimatePresence>
       </header>
 
-      {/* DYNAMIC CMS HERO SECTION */}
+      {/* CLEAN MODERN CMS HERO SECTION WITH TOP-RIGHT GLOW & TYPING EFFECT */}
       <section
         id="home"
-        className="relative overflow-hidden bg-[#07163A] text-white"
+        className="relative overflow-hidden bg-[#061230] text-white border-b border-white/10"
       >
-        <div className="absolute inset-0">
+        {/* Backdrop & Soft Depth Mask */}
+        <div className="absolute inset-0 pointer-events-none">
           <img
             src={cms.hero_image_url}
             alt={settings.store_name}
             decoding="async"
             fetchPriority="high"
-            className="w-full h-full object-cover object-center opacity-50 scale-105"
+            className="w-full h-full object-cover object-center opacity-28 scale-105"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#07163A] via-[#0B2154]/88 to-[#0B2154]/45" />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#07163A] via-transparent to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-br from-[#061230] via-[#0B2154]/88 to-[#07163A]/92" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#061230] via-transparent to-transparent" />
         </div>
 
+        {/* Soft Ambient Top-Right Light Bloom (Pendar Cahaya Halus Pojok Kanan Atas) */}
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 pointer-events-none bg-[radial-gradient(circle_at_92%_6%,rgba(243,201,105,0.24)_0%,rgba(217,155,22,0.09)_26%,rgba(59,130,246,0.07)_46%,transparent_68%)]"
+        />
+        <div
+          aria-hidden="true"
+          className="absolute -top-28 -right-24 w-[440px] h-[440px] rounded-full bg-[#F3C969]/18 blur-[110px] pointer-events-none"
+        />
+        <div
+          aria-hidden="true"
+          className="absolute top-6 right-10 w-64 h-64 rounded-full bg-amber-300/10 blur-[70px] pointer-events-none"
+        />
+
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20 lg:py-24">
-          <div className="grid lg:grid-cols-12 gap-10 items-center">
+          <div className="grid lg:grid-cols-12 gap-10 lg:gap-12 items-center">
             <motion.div
-              initial={{ opacity: 0, y: 22 }}
+              initial={{ opacity: 0, y: 18 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5 }}
+              transition={{ duration: 0.45 }}
               className="lg:col-span-7 space-y-6"
             >
-              <div className="inline-flex flex-wrap items-center gap-2.5">
-                <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-950/80 border border-emerald-400/40 text-emerald-200 text-xs font-semibold">
+              <div className="inline-flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/[0.06] backdrop-blur-md border border-emerald-400/35 text-emerald-200 text-xs font-semibold">
                   <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
                   {settings.operating_hours_label}
                 </span>
-                <span className="px-3 py-1 rounded-full bg-[#D99B16]/20 border border-[#D99B16]/50 text-[#F3C969] text-xs font-bold tracking-wide">
+                <span className="px-3.5 py-1.5 rounded-full bg-white/[0.06] backdrop-blur-md border border-[#F3C969]/35 text-[#F3C969] text-xs font-bold tracking-wide">
                   {cms.hero_badge}
                 </span>
                 {initialTable && (
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#D99B16] text-[#07163A] text-xs font-bold shadow-sm">
+                  <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#D99B16] text-[#07163A] text-xs font-bold shadow-sm">
                     <QrCode className="w-3.5 h-3.5" />
                     Memesan dari {initialTable}
                   </span>
                 )}
               </div>
 
-              <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-bold leading-[1.08] tracking-tight text-white">
-                {cms.hero_title}
-                <br />
-                <span className="text-[#F3C969]">{cms.hero_highlight}</span>
+              <h1 className="font-display text-4xl sm:text-5xl lg:text-[3.5rem] font-bold leading-[1.1] tracking-tight text-white">
+                <span className="block">{cms.hero_title}</span>
+                <span className="block min-h-[2.3em] sm:min-h-[1.25em] mt-1.5 text-[#F3C969]">
+                  <HeroTypingText
+                    key={typingPhrases.join('|')}
+                    phrases={typingPhrases}
+                  />
+                </span>
               </h1>
 
-              <p className="text-sm sm:text-base text-slate-200 max-w-xl leading-relaxed">
+              <p className="text-sm sm:text-base text-slate-200/90 max-w-xl leading-relaxed">
                 {cms.hero_subtitle}
               </p>
 
@@ -800,7 +831,7 @@ export function LandingClient({
                 <a
                   href="#menu"
                   onClick={() => cwSound.play('click')}
-                  className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-[#D99B16] hover:bg-[#B8820E] text-[#07163A] text-sm font-bold shadow-lg transition-all hover:-translate-y-0.5"
+                  className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-[#D99B16] hover:bg-[#B8820E] text-[#07163A] text-sm font-bold shadow-lg shadow-[#D99B16]/20 transition-all hover:-translate-y-0.5"
                 >
                   <span>{cms.hero_cta_text}</span>
                   <ArrowRight className="w-4 h-4" />
@@ -811,21 +842,36 @@ export function LandingClient({
                     cwSound.play('click');
                     setCartOpen(true);
                   }}
-                  className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full border border-white/35 bg-[#0B2154]/60 hover:bg-[#133275] text-white text-sm font-semibold transition-all cursor-pointer"
+                  className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full border border-white/20 bg-white/[0.06] backdrop-blur-md hover:bg-white/15 text-white text-sm font-semibold transition-all cursor-pointer"
                 >
                   <ShoppingCart className="w-4 h-4 text-[#F3C969]" />
                   <span>Pesan Sekarang ({totalCartItems})</span>
                 </button>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-2 text-xs text-slate-300">
+                <span className="inline-flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-[#F3C969]" />
+                  QR Meja & Self-Order Cepat
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                  Tunai, QRIS & Transfer
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Clock className="w-3.5 h-3.5 text-[#F3C969]" />
+                  Selalu Buka 24 Jam
+                </span>
               </div>
             </motion.div>
 
             <motion.div
               initial={{ opacity: 0, scale: 0.96 }}
               animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.55, delay: 0.1 }}
+              transition={{ duration: 0.5, delay: 0.08 }}
               className="lg:col-span-5"
             >
-              <div className="relative rounded-3xl overflow-hidden border border-[#D99B16]/45 shadow-2xl bg-[#0B2154]">
+              <div className="relative rounded-3xl overflow-hidden border border-white/15 ring-1 ring-[#F3C969]/25 shadow-2xl bg-[#0B2154]/80 backdrop-blur-md">
                 <img
                   src={cms.hero_spotlight_url}
                   alt="Signature Drinks CW Coffee"
@@ -833,7 +879,7 @@ export function LandingClient({
                   fetchPriority="high"
                   className="w-full aspect-[4/3] object-cover object-center"
                 />
-                <div className="p-4 flex items-center justify-between bg-[#07163A]/95 border-t border-white/10">
+                <div className="p-4 flex items-center justify-between bg-[#07163A]/90 border-t border-white/10">
                   <div className="flex items-center gap-3">
                     <img
                       src="/images/brand/cw-logo.png"
@@ -849,7 +895,7 @@ export function LandingClient({
                       </p>
                     </div>
                   </div>
-                  <span className="font-mono text-xs px-2.5 py-1 rounded-lg bg-[#0B2154] text-[#F3C969] border border-[#D99B16]/30">
+                  <span className="font-mono text-xs px-2.5 py-1 rounded-lg bg-white/[0.06] text-[#F3C969] border border-[#D99B16]/30">
                     {jakartaClock}
                   </span>
                 </div>

@@ -34,6 +34,17 @@ body {
   font-family: var(--font-playfair), Georgia, serif;
 }
 
+@keyframes cw-caret-blink {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
 /* Print isolation for thermal receipt, A4 QR Table cards, and Analytics PDF */
 @media print {
   body * {

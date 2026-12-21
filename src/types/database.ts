@@ -111,6 +111,7 @@ export interface LandingConfig {
   hero_badge: string;
   hero_title: string;
   hero_highlight: string;
+  hero_typing_phrases?: string[];
   hero_subtitle: string;
   hero_cta_text: string;
   hero_image_url: string;
@@ -207,6 +208,13 @@ export const DEFAULT_LANDING_CONFIG: LandingConfig = {
   hero_badge: '#SemangatTiadaBatas',
   hero_title: 'Good Coffee',
   hero_highlight: 'Better Productivity',
+  hero_typing_phrases: [
+    'Better Productivity',
+    'Open 24 Hours Non-Stop',
+    'Scan QR Meja & Pesan Instan',
+    'Tunjangan Produktif 12K',
+    'Kasir POS & Barista Live',
+  ],
   hero_subtitle:
     'Selamat datang di CW Coffee & Eatery. Tempat ngopi nyaman, sajian makan lengkap, dan menu Tunjangan Produktif yang siap menemani fokus Anda 24 jam non-stop.',
   hero_cta_text: 'Explore Our Menu',
