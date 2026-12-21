@@ -57,45 +57,46 @@ import { cwSound } from '@/lib/sound';
 
 interface AdminClientProps {
   initialMenus: MenuItem[];
-  initialOrders: OrderRecord[];
-  initialOrdersTotal: number;
+  initialMenusTotal: number;
   initialSummary: {
     todayRevenue: number;
     todayPaidCount: number;
     pendingCount: number;
+    totalMenus: number;
+    totalMessages: number;
+    activeShiftLabel: string | null;
   };
   initialSettings: StoreSettings;
-  initialShifts: CashierShift[];
-  initialPromos: PromoItem[];
-  initialMessages: ContactMessageItem[];
   adminEmail: string;
   isSuperAdmin: boolean;
   currentUserId: string;
 }
 
+interface CachedAdminMenusPage {
+  items: MenuItem[];
+  total: number;
+  totalPages: number;
+}
+
 const IMAGE_PRESETS = [
-  { label: 'Kopi Susu Sahabat', url: '/images/menu/kopi-susu-sahabat.png' },
-  { label: 'Fresh Honey Lemon', url: '/images/menu/fresh-honey-lemon.png' },
-  { label: 'Milo Creamy', url: '/images/menu/milo-creamy.png' },
-  { label: 'Salted Caramel', url: '/images/menu/salted-caramel-latte.png' },
-  { label: 'Oreo Iced Latte', url: '/images/menu/oreo-iced-latte.png' },
-  { label: 'Black Creamy', url: '/images/menu/black-creamy.png' },
-  { label: 'Caffè Latte', url: '/images/menu/caffe-latte.jpg' },
-  { label: 'Americano', url: '/images/menu/americano.jpg' },
-  { label: 'Chocolate Croissant', url: '/images/menu/chocolate-croissant.png' },
+  { label: 'Kopi Susu Sahabat', url: '/images/menu/kopi-susu-sahabat.webp' },
+  { label: 'Fresh Honey Lemon', url: '/images/menu/fresh-honey-lemon.webp' },
+  { label: 'Milo Creamy', url: '/images/menu/milo-creamy.webp' },
+  { label: 'Salted Caramel', url: '/images/menu/salted-caramel-latte.webp' },
+  { label: 'Oreo Iced Latte', url: '/images/menu/oreo-iced-latte.webp' },
+  { label: 'Black Creamy', url: '/images/menu/black-creamy.webp' },
+  { label: 'Caffè Latte', url: '/images/menu/caffe-latte.webp' },
+  { label: 'Americano', url: '/images/menu/americano.webp' },
+  { label: 'Chocolate Croissant', url: '/images/menu/chocolate-croissant.webp' },
 ];
 
 type AdminTab = 'menus' | 'landing' | 'users' | 'orders' | 'promos' | 'inbox';
 
 export function AdminClient({
   initialMenus,
-  initialOrders,
-  initialOrdersTotal,
+  initialMenusTotal,
   initialSummary,
   initialSettings,
-  initialShifts,
-  initialPromos,
-  initialMessages,
   adminEmail,
   isSuperAdmin,
   currentUserId,
@@ -105,14 +106,28 @@ export function AdminClient({
   const [activeTab, setActiveTab] = useState<AdminTab>('menus');
   const [summary, setSummary] = useState(initialSummary);
 
-  // 1. MENUS STATE
+  // 1. MENUS STATE (Paginated 10/page + Cached)
   const [menus, setMenus] = useState<MenuItem[]>(initialMenus);
+  const [menusTotal, setMenusTotal] = useState(initialMenusTotal);
+  const [menuPage, setMenuPage] = useState(1);
+  const [menusTotalPages, setMenusTotalPages] = useState(
+    Math.max(1, Math.ceil(initialMenusTotal / 10))
+  );
   const [menuCategory, setMenuCategory] = useState<MenuCategoryFilter>('All');
   const [menuSearch, setMenuSearch] = useState('');
   const [debouncedMenuSearch, setDebouncedMenuSearch] = useState('');
   const [loadingMenus, setLoadingMenus] = useState(false);
-  const menuCacheRef = useRef<Map<string, MenuItem[]>>(
-    new Map([['All|', initialMenus]])
+  const menuCacheRef = useRef<Map<string, CachedAdminMenusPage>>(
+    new Map([
+      [
+        'All||1',
+        {
+          items: initialMenus,
+          total: initialMenusTotal,
+          totalPages: Math.max(1, Math.ceil(initialMenusTotal / 10)),
+        },
+      ],
+    ])
   );
 
   const [menuModalOpen, setMenuModalOpen] = useState(false);
@@ -123,7 +138,7 @@ export function AdminClient({
   const [formPrice, setFormPrice] = useState('');
   const [formSortOrder, setFormSortOrder] = useState('10');
   const [formImageUrl, setFormImageUrl] = useState(
-    '/images/menu/kopi-susu-sahabat.png'
+    '/images/menu/kopi-susu-sahabat.webp'
   );
   const [formPopular, setFormPopular] = useState(false);
   const [formAvailable, setFormAvailable] = useState(true);
@@ -142,9 +157,10 @@ export function AdminClient({
   const [savingCms, setSavingCms] = useState(false);
   const [uploadingCmsSlot, setUploadingCmsSlot] = useState<string | null>(null);
 
-  // 3. ADMIN & STAFF USERS STATE
+  // 3. ADMIN & STAFF USERS STATE (Lazy-loaded on tab click/hover)
   const [staffUsers, setStaffUsers] = useState<StaffUserItem[]>([]);
   const [loadingUsers, setLoadingUsers] = useState(false);
+  const usersLoadedRef = useRef(false);
   const [userModalOpen, setUserModalOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<StaffUserItem | null>(null);
   const [userFormName, setUserFormName] = useState('');
@@ -157,28 +173,29 @@ export function AdminClient({
   );
   const [deletingUser, setDeletingUser] = useState(false);
 
-  // 4. ORDERS & SHIFTS STATE
-  const [orders, setOrders] = useState<OrderRecord[]>(initialOrders);
-  const [ordersTotal, setOrdersTotal] = useState(initialOrdersTotal);
+  // 4. ORDERS & SHIFTS STATE (Lazy-loaded on tab click/hover)
+  const [orders, setOrders] = useState<OrderRecord[]>([]);
+  const [ordersTotal, setOrdersTotal] = useState(0);
   const [ordersPage, setOrdersPage] = useState(1);
-  const [ordersTotalPages, setOrdersTotalPages] = useState(
-    Math.max(1, Math.ceil(initialOrdersTotal / 12))
-  );
+  const [ordersTotalPages, setOrdersTotalPages] = useState(1);
   const [orderSearch, setOrderSearch] = useState('');
   const [debouncedOrderSearch, setDebouncedOrderSearch] = useState('');
   const [orderStatus, setOrderStatus] = useState('ALL');
   const [orderMethod, setOrderMethod] = useState('ALL');
   const [orderDate, setOrderDate] = useState('');
   const [loadingOrders, setLoadingOrders] = useState(false);
+  const ordersLoadedRef = useRef(false);
   const [receiptOrder, setReceiptOrder] = useState<OrderRecord | null>(null);
   const [deleteOrderTarget, setDeleteOrderTarget] = useState<OrderRecord | null>(
     null
   );
   const [deletingOrder, setDeletingOrder] = useState(false);
-  const [shifts, setShifts] = useState<CashierShift[]>(initialShifts);
+  const [shifts, setShifts] = useState<CashierShift[]>([]);
 
-  // 5. PROMOS STATE
-  const [promos, setPromos] = useState<PromoItem[]>(initialPromos);
+  // 5. PROMOS STATE (Lazy-loaded on tab click/hover)
+  const [promos, setPromos] = useState<PromoItem[]>([]);
+  const [loadingPromos, setLoadingPromos] = useState(false);
+  const promosLoadedRef = useRef(false);
   const [promoCodeInput, setPromoCodeInput] = useState('');
   const [promoDescInput, setPromoDescInput] = useState('');
   const [promoTypeInput, setPromoTypeInput] = useState<'PERCENT' | 'FIXED'>(
@@ -188,15 +205,20 @@ export function AdminClient({
   const [promoMinInput, setPromoMinInput] = useState('30000');
   const [savingPromo, setSavingPromo] = useState(false);
 
-  // 6. INBOX & ACCOUNT SETTINGS STATE
-  const [messages, setMessages] = useState<ContactMessageItem[]>(initialMessages);
+  // 6. INBOX & ACCOUNT SETTINGS STATE (Messages lazy-loaded on tab click/hover)
+  const [messages, setMessages] = useState<ContactMessageItem[]>([]);
+  const [loadingMessages, setLoadingMessages] = useState(false);
+  const inboxLoadedRef = useRef(false);
   const [savingSettings, setSavingSettings] = useState(false);
   const [uploadingQris, setUploadingQris] = useState(false);
   const [newPassword, setNewPassword] = useState('');
   const [savingPassword, setSavingPassword] = useState(false);
 
   useEffect(() => {
-    const t = setTimeout(() => setDebouncedMenuSearch(menuSearch.trim()), 260);
+    const t = setTimeout(() => {
+      setDebouncedMenuSearch(menuSearch.trim());
+      setMenuPage(1);
+    }, 260);
     return () => clearTimeout(t);
   }, [menuSearch]);
 
@@ -208,11 +230,58 @@ export function AdminClient({
     return () => clearTimeout(t);
   }, [orderSearch]);
 
+  const prefetchAdminMenus = useCallback(
+    async (cat: MenuCategoryFilter, q: string, targetPage: number) => {
+      const key = `${cat}|${q}|${targetPage}`;
+      if (menuCacheRef.current.has(key)) return;
+      try {
+        const params = new URLSearchParams({
+          category: cat,
+          search: q,
+          limit: '10',
+          page: String(targetPage),
+        });
+        const res = await fetch(`/api/menus?${params.toString()}`);
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          items?: MenuItem[];
+          total?: number;
+          totalPages?: number;
+        };
+        menuCacheRef.current.set(key, {
+          items: data.items ?? [],
+          total: data.total ?? 0,
+          totalPages: data.totalPages ?? 1,
+        });
+      } catch {
+        // Silent background prefetch
+      }
+    },
+    []
+  );
+
+  // Prefetch menu page 2 gently after initial render
+  useEffect(() => {
+    if (initialMenusTotal <= 10) return;
+    const t = setTimeout(() => {
+      void prefetchAdminMenus('All', '', 2);
+    }, 650);
+    return () => clearTimeout(t);
+  }, [initialMenusTotal, prefetchAdminMenus]);
+
   const fetchAdminMenus = useCallback(
-    async (cat: MenuCategoryFilter, q: string, force = false) => {
-      const key = `${cat}|${q}`;
+    async (
+      cat: MenuCategoryFilter,
+      q: string,
+      targetPage: number,
+      force = false
+    ) => {
+      const key = `${cat}|${q}|${targetPage}`;
       if (!force && menuCacheRef.current.has(key)) {
-        setMenus(menuCacheRef.current.get(key) ?? []);
+        const cached = menuCacheRef.current.get(key)!;
+        setMenus(cached.items);
+        setMenusTotal(cached.total);
+        setMenusTotalPages(cached.totalPages);
         return;
       }
 
@@ -221,15 +290,27 @@ export function AdminClient({
         const params = new URLSearchParams({
           category: cat,
           search: q,
-          limit: '50',
-          page: '1',
+          limit: '10',
+          page: String(targetPage),
         });
+        if (force) params.set('fresh', '1');
         const res = await fetch(`/api/menus?${params.toString()}`);
-        const data = (await res.json()) as { items?: MenuItem[]; error?: string };
+        const data = (await res.json()) as {
+          items?: MenuItem[];
+          total?: number;
+          totalPages?: number;
+          error?: string;
+        };
         if (!res.ok) throw new Error(data.error ?? 'Gagal memuat menu.');
-        const items = data.items ?? [];
-        menuCacheRef.current.set(key, items);
-        setMenus(items);
+        const payload: CachedAdminMenusPage = {
+          items: data.items ?? [],
+          total: data.total ?? 0,
+          totalPages: data.totalPages ?? 1,
+        };
+        menuCacheRef.current.set(key, payload);
+        setMenus(payload.items);
+        setMenusTotal(payload.total);
+        setMenusTotalPages(payload.totalPages);
       } catch (err) {
         showToast(err instanceof Error ? err.message : 'Gagal memuat menu.', 'error');
       } finally {
@@ -245,10 +326,11 @@ export function AdminClient({
       menuFirstMount.current = false;
       return;
     }
-    void fetchAdminMenus(menuCategory, debouncedMenuSearch);
-  }, [menuCategory, debouncedMenuSearch, fetchAdminMenus]);
+    void fetchAdminMenus(menuCategory, debouncedMenuSearch, menuPage);
+  }, [menuCategory, debouncedMenuSearch, menuPage, fetchAdminMenus]);
 
   const fetchOrders = useCallback(async () => {
+    ordersLoadedRef.current = true;
     setLoadingOrders(true);
     try {
       const params = new URLSearchParams({
@@ -271,6 +353,9 @@ export function AdminClient({
           todayRevenue: number;
           todayPaidCount: number;
           pendingCount: number;
+          totalMenus?: number;
+          totalMessages?: number;
+          activeShiftLabel?: string | null;
         };
         error?: string;
       };
@@ -278,7 +363,20 @@ export function AdminClient({
       setOrders(data.items ?? []);
       setOrdersTotal(data.total ?? 0);
       setOrdersTotalPages(data.totalPages ?? 1);
-      if (data.summary) setSummary(data.summary);
+      if (data.summary) {
+        setSummary((prev) => ({
+          ...prev,
+          todayRevenue: data.summary!.todayRevenue,
+          todayPaidCount: data.summary!.todayPaidCount,
+          pendingCount: data.summary!.pendingCount,
+          totalMenus: data.summary!.totalMenus ?? prev.totalMenus,
+          totalMessages: data.summary!.totalMessages ?? prev.totalMessages,
+          activeShiftLabel:
+            data.summary!.activeShiftLabel !== undefined
+              ? data.summary!.activeShiftLabel
+              : prev.activeShiftLabel,
+        }));
+      }
 
       if (shiftRes.ok) {
         const sData = (await shiftRes.json()) as { shifts?: CashierShift[] };
@@ -297,10 +395,12 @@ export function AdminClient({
       ordersFirstMount.current = false;
       return;
     }
+    if (!ordersLoadedRef.current) return;
     void fetchOrders();
   }, [fetchOrders]);
 
   const fetchStaffUsers = useCallback(async () => {
+    usersLoadedRef.current = true;
     setLoadingUsers(true);
     try {
       const res = await fetch('/api/admin/users');
@@ -313,6 +413,53 @@ export function AdminClient({
       setLoadingUsers(false);
     }
   }, [showToast]);
+
+  const fetchPromos = useCallback(async () => {
+    promosLoadedRef.current = true;
+    setLoadingPromos(true);
+    try {
+      const res = await fetch('/api/promos');
+      const data = (await res.json()) as { items?: PromoItem[]; error?: string };
+      if (!res.ok) throw new Error(data.error ?? 'Gagal memuat promo.');
+      setPromos(data.items ?? []);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal memuat promo.', 'error');
+    } finally {
+      setLoadingPromos(false);
+    }
+  }, [showToast]);
+
+  const fetchMessages = useCallback(async () => {
+    inboxLoadedRef.current = true;
+    setLoadingMessages(true);
+    try {
+      const res = await fetch('/api/contact');
+      const data = (await res.json()) as {
+        items?: ContactMessageItem[];
+        error?: string;
+      };
+      if (!res.ok) throw new Error(data.error ?? 'Gagal memuat kotak masuk.');
+      const items = data.items ?? [];
+      setMessages(items);
+      setSummary((prev) => ({ ...prev, totalMessages: items.length }));
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal memuat pesan.', 'error');
+    } finally {
+      setLoadingMessages(false);
+    }
+  }, [showToast]);
+
+  const warmTabData = (tabId: AdminTab) => {
+    if (tabId === 'users' && !usersLoadedRef.current) {
+      void fetchStaffUsers();
+    } else if (tabId === 'orders' && !ordersLoadedRef.current) {
+      void fetchOrders();
+    } else if (tabId === 'promos' && !promosLoadedRef.current) {
+      void fetchPromos();
+    } else if (tabId === 'inbox' && !inboxLoadedRef.current) {
+      void fetchMessages();
+    }
+  };
 
   // --- Helper upload to Supabase Storage ---
   const uploadFileToStorage = async (file: File, folder: string): Promise<string> => {
@@ -335,7 +482,7 @@ export function AdminClient({
     setFormDescription('');
     setFormPrice('20000');
     setFormSortOrder('15');
-    setFormImageUrl('/images/menu/kopi-susu-sahabat.png');
+    setFormImageUrl('/images/menu/kopi-susu-sahabat.webp');
     setFormPopular(false);
     setFormAvailable(true);
     setMenuModalOpen(true);
@@ -438,11 +585,9 @@ export function AdminClient({
         }
 
         menuCacheRef.current.clear();
-        setMenus((prev) =>
-          [...prev, data.item!].sort(
-            (a, b) => a.sort_order - b.sort_order || a.id - b.id
-          )
-        );
+        setMenusTotal((t) => t + 1);
+        setSummary((prev) => ({ ...prev, totalMenus: prev.totalMenus + 1 }));
+        void fetchAdminMenus(menuCategory, debouncedMenuSearch, menuPage, true);
         cwSound.play('success');
         showToast(`Menu baru "${data.item.name}" ditambahkan!`, 'success');
       }
@@ -494,6 +639,11 @@ export function AdminClient({
 
       menuCacheRef.current.clear();
       setMenus((prev) => prev.filter((m) => m.id !== deleteMenuTarget.id));
+      setMenusTotal((t) => Math.max(0, t - 1));
+      setSummary((prev) => ({
+        ...prev,
+        totalMenus: Math.max(0, prev.totalMenus - 1),
+      }));
       cwSound.play('click');
       showToast(`Menu "${deleteMenuTarget.name}" telah dihapus.`, 'info');
       setDeleteMenuTarget(null);
@@ -801,6 +951,10 @@ export function AdminClient({
       const res = await fetch(`/api/contact?id=${id}`, { method: 'DELETE' });
       if (!res.ok) throw new Error('Gagal menghapus pesan.');
       setMessages((prev) => prev.filter((m) => m.id !== id));
+      setSummary((prev) => ({
+        ...prev,
+        totalMessages: Math.max(0, prev.totalMessages - 1),
+      }));
       showToast('Pesan dihapus dari kotak masuk.', 'info');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Gagal hapus pesan.', 'error');
@@ -937,8 +1091,8 @@ export function AdminClient({
               {formatRupiah(summary.todayRevenue)}
             </p>
             <p className="text-[11px] text-[#52627A] mt-1">
-              {activeOpenShift
-                ? `Shift Aktif: ${activeOpenShift.shift_label}`
+              {activeOpenShift?.shift_label || summary.activeShiftLabel
+                ? `Shift Aktif: ${activeOpenShift?.shift_label ?? summary.activeShiftLabel}`
                 : 'Belum ada shift kasir dibuka'}
             </p>
           </div>
@@ -970,11 +1124,11 @@ export function AdminClient({
               </div>
             </div>
             <p className="font-mono text-xl sm:text-2xl font-bold text-[#0B2154] mt-2">
-              {menus.length} Menu
+              {summary.totalMenus} Menu
             </p>
             <p className="text-[11px] text-emerald-700 font-semibold mt-1 flex items-center gap-1">
               <Clock className="w-3 h-3" />
-              {messages.length} pesan/reservasi • Open 24h
+              {summary.totalMessages} pesan/reservasi • Open 24h
             </p>
           </div>
         </section>
@@ -992,12 +1146,11 @@ export function AdminClient({
             <button
               key={tab.id}
               type="button"
+              onMouseEnter={() => warmTabData(tab.id)}
               onClick={() => {
                 cwSound.play('click');
                 setActiveTab(tab.id);
-                if (tab.id === 'users' && staffUsers.length === 0) {
-                  void fetchStaffUsers();
-                }
+                warmTabData(tab.id);
               }}
               className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-all cursor-pointer ${
                 activeTab === tab.id
@@ -1036,9 +1189,10 @@ export function AdminClient({
                   </div>
                   <select
                     value={menuCategory}
-                    onChange={(e) =>
-                      setMenuCategory(e.target.value as MenuCategoryFilter)
-                    }
+                    onChange={(e) => {
+                      setMenuCategory(e.target.value as MenuCategoryFilter);
+                      setMenuPage(1);
+                    }}
                     className="px-3.5 py-2 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-sm font-semibold"
                   >
                     {MENU_CATEGORIES.map((c) => (
@@ -1051,7 +1205,12 @@ export function AdminClient({
                     type="button"
                     onClick={() => {
                       menuCacheRef.current.clear();
-                      void fetchAdminMenus(menuCategory, debouncedMenuSearch, true);
+                      void fetchAdminMenus(
+                        menuCategory,
+                        debouncedMenuSearch,
+                        menuPage,
+                        true
+                      );
                     }}
                     className="p-2.5 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] hover:bg-slate-200 cursor-pointer"
                     title="Refresh data"
@@ -1127,6 +1286,8 @@ export function AdminClient({
                             <img
                               src={menu.image_url}
                               alt={menu.name}
+                              loading="lazy"
+                              decoding="async"
                               className="w-12 h-12 rounded-xl object-cover shrink-0 border border-[#DCE4EE] bg-slate-100"
                             />
                             <div>
@@ -1218,6 +1379,85 @@ export function AdminClient({
                   </tbody>
                 </table>
               </div>
+
+              {menusTotalPages > 1 && (
+                <div className="pt-4 border-t border-[#DCE4EE] flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm">
+                  <span className="text-[#52627A]">
+                    Menampilkan <strong>{menus.length}</strong> dari{' '}
+                    <strong>{menusTotal}</strong> menu (Halaman{' '}
+                    <strong>{menuPage}</strong>/{menusTotalPages})
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={menuPage <= 1}
+                      onMouseEnter={() => {
+                        if (menuPage > 1) {
+                          void prefetchAdminMenus(
+                            menuCategory,
+                            debouncedMenuSearch,
+                            menuPage - 1
+                          );
+                        }
+                      }}
+                      onClick={() => {
+                        cwSound.play('click');
+                        setMenuPage((p) => Math.max(1, p - 1));
+                      }}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-[#DCE4EE] bg-[#F4F7FA] hover:bg-slate-200 disabled:opacity-40 font-semibold cursor-pointer"
+                    >
+                      <ChevronLeft className="w-4 h-4" /> Prev
+                    </button>
+                    {Array.from(
+                      { length: menusTotalPages },
+                      (_, idx) => idx + 1
+                    ).map((pNum) => (
+                      <button
+                        key={pNum}
+                        type="button"
+                        onMouseEnter={() =>
+                          void prefetchAdminMenus(
+                            menuCategory,
+                            debouncedMenuSearch,
+                            pNum
+                          )
+                        }
+                        onClick={() => {
+                          cwSound.play('click');
+                          setMenuPage(pNum);
+                        }}
+                        className={`w-8 h-8 rounded-xl text-xs font-bold cursor-pointer ${
+                          menuPage === pNum
+                            ? 'bg-[#0B2154] text-white shadow-xs'
+                            : 'bg-[#F4F7FA] text-[#52627A] hover:bg-slate-200'
+                        }`}
+                      >
+                        {pNum}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      disabled={menuPage >= menusTotalPages}
+                      onMouseEnter={() => {
+                        if (menuPage < menusTotalPages) {
+                          void prefetchAdminMenus(
+                            menuCategory,
+                            debouncedMenuSearch,
+                            menuPage + 1
+                          );
+                        }
+                      }}
+                      onClick={() => {
+                        cwSound.play('click');
+                        setMenuPage((p) => Math.min(menusTotalPages, p + 1));
+                      }}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-[#DCE4EE] bg-[#F4F7FA] hover:bg-slate-200 disabled:opacity-40 font-semibold cursor-pointer"
+                    >
+                      Next <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              )}
             </motion.section>
           )}
 
@@ -1730,6 +1970,85 @@ export function AdminClient({
                   </tbody>
                 </table>
               </div>
+
+              {menusTotalPages > 1 && (
+                <div className="pt-4 border-t border-[#DCE4EE] flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm">
+                  <span className="text-[#52627A]">
+                    Menampilkan <strong>{menus.length}</strong> dari{' '}
+                    <strong>{menusTotal}</strong> menu (Halaman{' '}
+                    <strong>{menuPage}</strong>/{menusTotalPages})
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={menuPage <= 1}
+                      onMouseEnter={() => {
+                        if (menuPage > 1) {
+                          void prefetchAdminMenus(
+                            menuCategory,
+                            debouncedMenuSearch,
+                            menuPage - 1
+                          );
+                        }
+                      }}
+                      onClick={() => {
+                        cwSound.play('click');
+                        setMenuPage((p) => Math.max(1, p - 1));
+                      }}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-[#DCE4EE] bg-[#F4F7FA] hover:bg-slate-200 disabled:opacity-40 font-semibold cursor-pointer"
+                    >
+                      <ChevronLeft className="w-4 h-4" /> Prev
+                    </button>
+                    {Array.from(
+                      { length: menusTotalPages },
+                      (_, idx) => idx + 1
+                    ).map((pNum) => (
+                      <button
+                        key={pNum}
+                        type="button"
+                        onMouseEnter={() =>
+                          void prefetchAdminMenus(
+                            menuCategory,
+                            debouncedMenuSearch,
+                            pNum
+                          )
+                        }
+                        onClick={() => {
+                          cwSound.play('click');
+                          setMenuPage(pNum);
+                        }}
+                        className={`w-8 h-8 rounded-xl text-xs font-bold cursor-pointer ${
+                          menuPage === pNum
+                            ? 'bg-[#0B2154] text-white shadow-xs'
+                            : 'bg-[#F4F7FA] text-[#52627A] hover:bg-slate-200'
+                        }`}
+                      >
+                        {pNum}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      disabled={menuPage >= menusTotalPages}
+                      onMouseEnter={() => {
+                        if (menuPage < menusTotalPages) {
+                          void prefetchAdminMenus(
+                            menuCategory,
+                            debouncedMenuSearch,
+                            menuPage + 1
+                          );
+                        }
+                      }}
+                      onClick={() => {
+                        cwSound.play('click');
+                        setMenuPage((p) => Math.min(menusTotalPages, p + 1));
+                      }}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-[#DCE4EE] bg-[#F4F7FA] hover:bg-slate-200 disabled:opacity-40 font-semibold cursor-pointer"
+                    >
+                      Next <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              )}
             </motion.section>
           )}
 
@@ -1828,7 +2147,15 @@ export function AdminClient({
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#F4F7FA]">
-                      {orders.length === 0 ? (
+                      {loadingOrders && orders.length === 0 ? (
+                        Array.from({ length: 5 }).map((_, idx) => (
+                          <tr key={idx}>
+                            <td colSpan={6} className="py-3 px-2">
+                              <div className="h-9 rounded-xl bg-slate-100 animate-pulse" />
+                            </td>
+                          </tr>
+                        ))
+                      ) : orders.length === 0 ? (
                         <tr>
                           <td
                             colSpan={6}
@@ -2104,11 +2431,31 @@ export function AdminClient({
               </form>
 
               <div className="lg:col-span-7 bg-white rounded-3xl border border-[#DCE4EE] p-6 space-y-4 shadow-xs">
-                <h2 className="font-display text-xl font-bold">
-                  Daftar Promo & Voucher Aktif
-                </h2>
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="font-display text-xl font-bold">
+                    Daftar Promo & Voucher Aktif
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => void fetchPromos()}
+                    className="p-2 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] hover:bg-slate-200 cursor-pointer"
+                    title="Refresh promo"
+                  >
+                    <RefreshCw
+                      className={`w-4 h-4 ${loadingPromos ? 'animate-spin' : ''}`}
+                    />
+                  </button>
+                </div>
                 <div className="space-y-3">
-                  {promos.map((p) => (
+                  {loadingPromos && promos.length === 0 ? (
+                    Array.from({ length: 3 }).map((_, idx) => (
+                      <div
+                        key={idx}
+                        className="h-16 rounded-2xl bg-slate-100 animate-pulse"
+                      />
+                    ))
+                  ) : (
+                    promos.map((p) => (
                     <div
                       key={p.id}
                       className="p-4 rounded-2xl bg-[#F4F7FA] border border-[#DCE4EE] flex flex-wrap items-center justify-between gap-3"
@@ -2149,7 +2496,8 @@ export function AdminClient({
                         </button>
                       </div>
                     </div>
-                  ))}
+                  ))
+                  )}
                 </div>
               </div>
             </motion.section>
@@ -2167,10 +2515,31 @@ export function AdminClient({
             >
               {/* Kotak Masuk Reservasi & CWClub */}
               <div className="bg-white rounded-3xl border border-[#DCE4EE] p-6 shadow-xs space-y-4">
-                <h2 className="font-display text-xl font-bold">
-                  Kotak Masuk Reservasi Meja & Member CWClub
-                </h2>
-                {messages.length === 0 ? (
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="font-display text-xl font-bold">
+                    Kotak Masuk Reservasi Meja & Member CWClub
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => void fetchMessages()}
+                    className="p-2 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] hover:bg-slate-200 cursor-pointer"
+                    title="Refresh inbox"
+                  >
+                    <RefreshCw
+                      className={`w-4 h-4 ${loadingMessages ? 'animate-spin' : ''}`}
+                    />
+                  </button>
+                </div>
+                {loadingMessages && messages.length === 0 ? (
+                  <div className="grid sm:grid-cols-2 gap-3">
+                    {Array.from({ length: 4 }).map((_, idx) => (
+                      <div
+                        key={idx}
+                        className="h-24 rounded-2xl bg-slate-100 animate-pulse"
+                      />
+                    ))}
+                  </div>
+                ) : messages.length === 0 ? (
                   <p className="text-sm text-[#52627A]">
                     Belum ada pesan masuk dari landing page.
                   </p>
@@ -2403,8 +2772,9 @@ export function AdminClient({
               >
                 <div className="flex items-center gap-4">
                   <img
-                    src={formImageUrl || '/images/menu/kopi-susu-sahabat.png'}
+                    src={formImageUrl || '/images/menu/kopi-susu-sahabat.webp'}
                     alt="Preview menu"
+                    decoding="async"
                     className="w-20 h-20 rounded-2xl object-cover border border-[#DCE4EE] shrink-0 bg-slate-100"
                   />
                   <div className="flex-1 space-y-2">

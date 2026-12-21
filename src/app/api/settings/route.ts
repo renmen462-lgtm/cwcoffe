@@ -1,9 +1,25 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { getAdminContext } from '@/lib/auth';
+import { getCachedStoreSettings, invalidateSettingsCache } from '@/lib/cache';
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
+    const { searchParams } = new URL(request.url);
+    const fresh = searchParams.get('fresh') === '1';
+
+    if (!fresh) {
+      const settings = await getCachedStoreSettings();
+      return NextResponse.json(
+        { settings },
+        {
+          headers: {
+            'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=120',
+          },
+        }
+      );
+    }
+
     const supabase = await createClient();
     const { data, error } = await supabase
       .from('store_settings')
@@ -17,7 +33,8 @@ export async function GET() {
 
     return NextResponse.json({ settings: data });
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Gagal memuat pengaturan toko.';
+    const message =
+      err instanceof Error ? err.message : 'Gagal memuat pengaturan toko.';
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
@@ -58,7 +75,10 @@ export async function PATCH(request: NextRequest) {
       updates.is_open_24h = Boolean(body.is_open_24h);
     }
 
-    if (body.landing_config !== undefined && typeof body.landing_config === 'object') {
+    if (
+      body.landing_config !== undefined &&
+      typeof body.landing_config === 'object'
+    ) {
       updates.landing_config = body.landing_config;
     }
 
@@ -73,9 +93,11 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
 
+    invalidateSettingsCache();
     return NextResponse.json({ settings: data });
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Gagal menyimpan pengaturan.';
+    const message =
+      err instanceof Error ? err.message : 'Gagal menyimpan pengaturan.';
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

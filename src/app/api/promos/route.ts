@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
 import { getAdminContext } from '@/lib/auth';
+import { getCachedActivePromos, invalidatePromoCache } from '@/lib/cache';
 
 export async function GET(request: NextRequest) {
   try {
@@ -8,16 +8,13 @@ export async function GET(request: NextRequest) {
     const code = (searchParams.get('code') ?? '').trim().toUpperCase();
     const subtotal = Number(searchParams.get('subtotal') ?? '0');
 
-    const supabase = await createClient();
     if (code) {
-      const { data: promo, error } = await supabase
-        .from('promos')
-        .select('*')
-        .ilike('code', code)
-        .eq('is_active', true)
-        .single();
+      const activePromos = await getCachedActivePromos();
+      const promo = activePromos.find(
+        (p) => p.code.toUpperCase() === code && p.is_active
+      );
 
-      if (error || !promo) {
+      if (!promo) {
         return NextResponse.json(
           { error: `Kode promo "${code}" tidak valid atau sudah nonaktif.` },
           { status: 404 }
@@ -33,20 +30,34 @@ export async function GET(request: NextRequest) {
         );
       }
 
-      return NextResponse.json({ promo });
+      return NextResponse.json(
+        { promo },
+        {
+          headers: {
+            'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=60',
+          },
+        }
+      );
     }
 
-    const { isAdmin } = await getAdminContext();
-    let query = supabase
+    const { supabase, isAdmin } = await getAdminContext();
+    if (!isAdmin) {
+      const activePromos = await getCachedActivePromos();
+      return NextResponse.json(
+        { items: activePromos },
+        {
+          headers: {
+            'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=60',
+          },
+        }
+      );
+    }
+
+    const { data, error } = await supabase
       .from('promos')
       .select('*')
       .order('created_at', { ascending: false });
 
-    if (!isAdmin) {
-      query = query.eq('is_active', true);
-    }
-
-    const { data, error } = await query;
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
@@ -104,6 +115,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
 
+    invalidatePromoCache();
     return NextResponse.json({ item: data }, { status: 201 });
   } catch (err) {
     return NextResponse.json(
@@ -138,6 +150,7 @@ export async function PATCH(request: NextRequest) {
       .single();
 
     if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+    invalidatePromoCache();
     return NextResponse.json({ item: data });
   } catch (err) {
     return NextResponse.json(
@@ -160,6 +173,7 @@ export async function DELETE(request: NextRequest) {
     }
     const { error } = await supabase.from('promos').delete().eq('id', id);
     if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+    invalidatePromoCache();
     return NextResponse.json({ success: true });
   } catch (err) {
     return NextResponse.json(

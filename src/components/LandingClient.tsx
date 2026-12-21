@@ -65,27 +65,27 @@ const CATEGORY_CANVA_BANNERS: Record<
   { img: string; caption: string }
 > = {
   All: {
-    img: '/images/canva/cat-all.png',
+    img: '/images/canva/cat-all.webp',
     caption: 'Semua Menu Pilihan — Kopi, Non-Kopi, Minuman Dingin & Pastry 24 Jam',
   },
   Coffee: {
-    img: '/images/canva/cat-coffee.png',
+    img: '/images/canva/cat-coffee.webp',
     caption: 'Racikan Espresso Segar — Black Creamy, Americano, Caffè Latte',
   },
   'Non-Coffee': {
-    img: '/images/canva/cat-noncoffee.png',
+    img: '/images/canva/cat-noncoffee.webp',
     caption: 'Segar & Creamy — Fresh Honey Lemon, Milo Creamy, Matcha Latte',
   },
   'Cold Drinks': {
-    img: '/images/canva/cat-cold.png',
+    img: '/images/canva/cat-cold.webp',
     caption: 'Favorit Tunjangan Produktif — Kopi Susu Sahabat, Salted Caramel & Cold Brew',
   },
   'Pastry & Food': {
-    img: '/images/canva/cat-pastry.png',
+    img: '/images/canva/cat-pastry.webp',
     caption: 'Pastry Panggang Hangat — Chocolate & French Butter Croissant',
   },
   'Eatery & Food': {
-    img: '/images/canva/cat-pastry.png',
+    img: '/images/canva/cat-pastry.webp',
     caption: 'Eatery & Sajian Pengisi Energi 24 Jam CW Coffee',
   },
 };
@@ -150,6 +150,8 @@ export function LandingClient({
     Math.max(1, Math.ceil(initialTotal / 8))
   );
   const [loadingMenu, setLoadingMenu] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const appendModeRef = useRef(false);
 
   const [galleryIdx, setGalleryIdx] = useState(0);
 
@@ -187,6 +189,52 @@ export function LandingClient({
     return () => clearTimeout(t);
   }, [searchInput]);
 
+  const prefetchMenus = useCallback(
+    async (
+      targetCategory: MenuCategoryFilter,
+      targetSearch: string,
+      targetPage: number
+    ) => {
+      const cacheKey = `${targetCategory}|${targetSearch}|${targetPage}`;
+      if (menuCacheRef.current.has(cacheKey)) return;
+      try {
+        const params = new URLSearchParams({
+          category: targetCategory,
+          search: targetSearch,
+          page: String(targetPage),
+          limit: '8',
+        });
+        const res = await fetch(`/api/menus?${params.toString()}`);
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          items?: MenuItem[];
+          total?: number;
+          totalPages?: number;
+        };
+        menuCacheRef.current.set(cacheKey, {
+          items: data.items ?? [],
+          total: data.total ?? 0,
+          totalPages: data.totalPages ?? 1,
+        });
+      } catch {
+        // Silent background prefetch
+      }
+    },
+    []
+  );
+
+  // Silent idle prefetch for page 2 & popular category tabs (0ms perceived switch)
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (initialTotal > 8) {
+        void prefetchMenus('All', '', 2);
+      }
+      void prefetchMenus('Coffee', '', 1);
+      void prefetchMenus('Cold Drinks', '', 1);
+    }, 650);
+    return () => clearTimeout(timer);
+  }, [initialTotal, prefetchMenus]);
+
   const fetchMenus = useCallback(
     async (
       targetCategory: MenuCategoryFilter,
@@ -213,6 +261,7 @@ export function LandingClient({
           page: String(targetPage),
           limit: '8',
         });
+        if (forceRefresh) params.set('fresh', '1');
         const res = await fetch(`/api/menus?${params.toString()}`);
         const data = (await res.json()) as {
           items?: MenuItem[];
@@ -249,8 +298,61 @@ export function LandingClient({
       firstMountRef.current = false;
       return;
     }
+    if (appendModeRef.current) {
+      appendModeRef.current = false;
+      return;
+    }
     void fetchMenus(activeCategory, debouncedSearch, page);
   }, [activeCategory, debouncedSearch, page, fetchMenus]);
+
+  const handleLoadMoreMenus = async () => {
+    if (page >= totalPages || loadingMore) return;
+    const nextPage = page + 1;
+    const cacheKey = `${activeCategory}|${debouncedSearch}|${nextPage}`;
+    cwSound.play('click');
+
+    const cached = menuCacheRef.current.get(cacheKey);
+    if (cached) {
+      appendModeRef.current = true;
+      setMenus((prev) => {
+        const existingIds = new Set(prev.map((m) => m.id));
+        return [...prev, ...cached.items.filter((m) => !existingIds.has(m.id))];
+      });
+      setPage(nextPage);
+      return;
+    }
+
+    setLoadingMore(true);
+    try {
+      const params = new URLSearchParams({
+        category: activeCategory,
+        search: debouncedSearch,
+        page: String(nextPage),
+        limit: '8',
+      });
+      const res = await fetch(`/api/menus?${params.toString()}`);
+      const data = (await res.json()) as {
+        items?: MenuItem[];
+        total?: number;
+        totalPages?: number;
+      };
+      if (res.ok && data.items) {
+        menuCacheRef.current.set(cacheKey, {
+          items: data.items,
+          total: data.total ?? totalMenus,
+          totalPages: data.totalPages ?? totalPages,
+        });
+        appendModeRef.current = true;
+        setMenus((prev) => {
+          const existingIds = new Set(prev.map((m) => m.id));
+          return [...prev, ...data.items!.filter((m) => !existingIds.has(m.id))];
+        });
+        setPage(nextPage);
+      }
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   const handleCategoryChange = (cat: MenuCategoryFilter) => {
     cwSound.play('click');
@@ -609,6 +711,8 @@ export function LandingClient({
           <img
             src={cms.hero_image_url}
             alt={settings.store_name}
+            decoding="async"
+            fetchPriority="high"
             className="w-full h-full object-cover object-center opacity-50 scale-105"
           />
           <div className="absolute inset-0 bg-gradient-to-r from-[#07163A] via-[#0B2154]/88 to-[#0B2154]/45" />
@@ -676,6 +780,8 @@ export function LandingClient({
                 <img
                   src={cms.hero_spotlight_url}
                   alt="Signature Drinks CW Coffee"
+                  decoding="async"
+                  fetchPriority="high"
                   className="w-full aspect-[4/3] object-cover object-center"
                 />
                 <div className="p-4 flex items-center justify-between bg-[#07163A]/95 border-t border-white/10">
@@ -768,6 +874,8 @@ export function LandingClient({
                   <img
                     src={item.image_url}
                     alt={item.name}
+                    loading="lazy"
+                    decoding="async"
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                   />
                   <span className="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full bg-[#0B2154]/90 text-[#F3C969] text-[10px] font-bold tracking-wide">
@@ -851,6 +959,9 @@ export function LandingClient({
                 <button
                   key={category}
                   type="button"
+                  onMouseEnter={() =>
+                    void prefetchMenus(category, debouncedSearch, 1)
+                  }
                   onClick={() => handleCategoryChange(category)}
                   className={`relative px-4 py-2.5 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                     active
@@ -885,6 +996,7 @@ export function LandingClient({
                 <img
                   src={activeBanner.img}
                   alt={`Kategori ${activeCategory}`}
+                  decoding="async"
                   className="absolute inset-0 w-full h-full object-cover object-center"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#07163A]/90 via-[#07163A]/20 to-transparent" />
@@ -943,6 +1055,8 @@ export function LandingClient({
                         <img
                           src={item.image_url}
                           alt={item.name}
+                          loading="lazy"
+                          decoding="async"
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                         />
                         {!item.is_available && (
@@ -990,32 +1104,81 @@ export function LandingClient({
           {totalPages > 1 && (
             <div className="mt-8 pt-5 border-t border-[#DCE4EE] flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm">
               <span className="text-[#52627A]">
-                Menampilkan halaman <strong>{page}</strong> dari{' '}
-                <strong>{totalPages}</strong> ({totalMenus} menu)
+                Menampilkan <strong>{menus.length}</strong> dari{' '}
+                <strong>{totalMenus}</strong> menu (Halaman <strong>{page}</strong>/{totalPages})
               </span>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {page < totalPages && (
+                  <button
+                    type="button"
+                    onMouseEnter={() =>
+                      void prefetchMenus(activeCategory, debouncedSearch, page + 1)
+                    }
+                    disabled={loadingMore}
+                    onClick={() => void handleLoadMoreMenus()}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0B2154] hover:bg-[#133275] disabled:opacity-50 text-white font-semibold cursor-pointer"
+                  >
+                    <span>
+                      {loadingMore ? 'Memuat...' : 'Muat Lebih Banyak (+8)'}
+                    </span>
+                  </button>
+                )}
                 <button
                   type="button"
                   disabled={page <= 1}
+                  onMouseEnter={() => {
+                    if (page > 1) {
+                      void prefetchMenus(activeCategory, debouncedSearch, page - 1);
+                    }
+                  }}
                   onClick={() => {
                     cwSound.play('click');
                     setPage((p) => Math.max(1, p - 1));
                   }}
-                  className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl border border-[#DCE4EE] bg-[#F4F7FA] hover:bg-slate-200 disabled:opacity-40 font-semibold cursor-pointer"
+                  className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-[#DCE4EE] bg-[#F4F7FA] hover:bg-slate-200 disabled:opacity-40 font-semibold cursor-pointer"
                 >
                   <ChevronLeft className="w-4 h-4" />
-                  Sebelumnya
+                  <span className="hidden sm:inline">Prev</span>
                 </button>
+                <div className="flex items-center gap-1">
+                  {Array.from({ length: totalPages }, (_, idx) => idx + 1).map(
+                    (pNum) => (
+                      <button
+                        key={pNum}
+                        type="button"
+                        onMouseEnter={() =>
+                          void prefetchMenus(activeCategory, debouncedSearch, pNum)
+                        }
+                        onClick={() => {
+                          cwSound.play('click');
+                          setPage(pNum);
+                        }}
+                        className={`w-8 h-8 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                          page === pNum
+                            ? 'bg-[#D99B16] text-[#07163A] shadow-xs'
+                            : 'bg-[#F4F7FA] text-[#52627A] hover:bg-slate-200'
+                        }`}
+                      >
+                        {pNum}
+                      </button>
+                    )
+                  )}
+                </div>
                 <button
                   type="button"
                   disabled={page >= totalPages}
+                  onMouseEnter={() => {
+                    if (page < totalPages) {
+                      void prefetchMenus(activeCategory, debouncedSearch, page + 1);
+                    }
+                  }}
                   onClick={() => {
                     cwSound.play('click');
                     setPage((p) => Math.min(totalPages, p + 1));
                   }}
-                  className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl border border-[#DCE4EE] bg-[#F4F7FA] hover:bg-slate-200 disabled:opacity-40 font-semibold cursor-pointer"
+                  className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-[#DCE4EE] bg-[#F4F7FA] hover:bg-slate-200 disabled:opacity-40 font-semibold cursor-pointer"
                 >
-                  Berikutnya
+                  <span className="hidden sm:inline">Next</span>
                   <ChevronRight className="w-4 h-4" />
                 </button>
               </div>
@@ -1135,6 +1298,8 @@ export function LandingClient({
                     <img
                       src={cms.story_image_url}
                       alt={cms.story_title}
+                      loading="lazy"
+                      decoding="async"
                       className="w-full h-auto object-cover"
                     />
                   </div>
@@ -1240,6 +1405,8 @@ export function LandingClient({
                         <img
                           src={card.src}
                           alt={card.title}
+                          loading="lazy"
+                          decoding="async"
                           className="w-full h-full object-cover hover:scale-105 transition-transform duration-500"
                         />
                       </div>

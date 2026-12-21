@@ -2,6 +2,27 @@ import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
 export async function updateSession(request: NextRequest) {
+  const pathname = request.nextUrl.pathname;
+  const isProtectedRoute =
+    pathname.startsWith('/admin') || pathname.startsWith('/kasir');
+  const isAuthPage = pathname.startsWith('/login') || pathname.startsWith('/auth');
+  const hasSessionCookie = request.cookies
+    .getAll()
+    .some((cookie) => cookie.name.startsWith('sb-'));
+
+  // Skip Supabase network verification for unauthenticated public traffic (zero TTFB overhead)
+  if (!isProtectedRoute && !isAuthPage && !hasSessionCookie) {
+    return NextResponse.next({ request });
+  }
+
+  // Protected route without any Supabase cookie can redirect immediately without network wait
+  if (isProtectedRoute && !hasSessionCookie) {
+    const loginUrl = request.nextUrl.clone();
+    loginUrl.pathname = '/login';
+    loginUrl.searchParams.set('next', pathname);
+    return NextResponse.redirect(loginUrl);
+  }
+
   let supabaseResponse = NextResponse.next({
     request,
   });
@@ -40,7 +61,6 @@ export async function updateSession(request: NextRequest) {
   const isAdmin = role === 'super_admin' || role === 'admin';
   const isStaff = isAdmin || role === 'kasir';
 
-  const pathname = request.nextUrl.pathname;
   if (pathname.startsWith('/admin') && !isAdmin) {
     const targetUrl = request.nextUrl.clone();
     targetUrl.pathname = isStaff ? '/kasir' : '/login';

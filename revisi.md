@@ -1,3 +1,4 @@
-# Draft Revisi (revisi.md)
+# Rencana Revisi (Kosong)
 
-*(Kosong — revisi v2.0 sudah diterapkan dan disinkronkan ke [prd.md](file:///c:/Users/admin/.gemini/pemasaran/prd.md).)*
+Semua revisi sebelumnya (v2.1 Performance Optimization) telah disetujui, diterapkan, diverifikasi, dan disinkronkan ke `prd.md`.
+Silakan tulis rencana revisi baru di sini apabila terdapat perubahan tambahan di masa mendatang.

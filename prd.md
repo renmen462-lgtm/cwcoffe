@@ -174,7 +174,7 @@
 ---
 
 ### Status Arsitektur & Lingkungan Aktif
-- **Status Fase:** Revisi v2.0 selesai diterapkan — Kontrol Penuh Admin, Landing Page CMS, Manajemen Akun Staf/Admin via Edge Function, Sound Effect Web Audio, Animasi Kategori Canva, Realtime POS, Shift 24 Jam, Promo, & Order Tracker.
+- **Status Fase:** Revisi v2.1 selesai diterapkan — Optimasi Performa Tinggi: Konversi aset ke WebP ringan (`27.97 MB -> 1.53 MB`), region Vercel Singapore (`sin1`), multi-layer `unstable_cache` + `revalidateTag`, instant route skeletons (`loading.tsx`), single-RPC dashboard summary, pagination Admin & Landing, prefetching, dan lazy-load tab Admin.
 - **Akun GitHub Aktif:** `renmen462-lgtm` (`renmen462@gmail.com`), repo `cwcoffe` (`Public`).
 - **Database, Storage & Edge Functions Aktif:**
   - Full Supabase `cw-coffee` (`fmdkhqbzmdfupvhtlvfp`) di **Region Singapore (`ap-southeast-1`)**.
@@ -184,8 +184,9 @@
   - `super_admin` (`admin@cwcoffee.id`): Hak penuh atas semua modul, termasuk manajemen akun staf/admin (dengan pengaman minimal 1 Super Admin aktif) dan hapus transaksi.
   - `admin`: Hak penuh menu, harga, gambar, Landing Page CMS, promo, laporan, inbox, dan kasir.
   - `kasir`: Akses khusus `/kasir` (pembayaran Tunai/QRIS/Transfer, antrean bayar, dapur barista, dan buka/tutup shift 24 jam).
-- **Desain Grafis & Sound:**
-  - Aset Canva kategori menu (`DAHeVACA7t4`: `cat-all.png`, `cat-coffee.png`, `cat-noncoffee.png`, `cat-cold.png`, `cat-pastry.png`) + Navy-Gold Hero (`DAHeVAJ4L6k`) + Tunjangan Produktif (`DAHeVJ_dCCM`).
+- **Desain Grafis, Performa & Sound:**
+  - Aset Canva kategori menu (`DAHeVACA7t4`: `cat-all.webp`, `cat-coffee.webp`, `cat-noncoffee.webp`, `cat-cold.webp`, `cat-pastry.webp`) + Navy-Gold Hero (`DAHeVAJ4L6k`: `hero-navy.webp`) + Tunjangan Produktif (`DAHeVJ_dCCM`), semuanya dikompresi WebP teroptimasi (`33` aset total `1.79 MB`).
+  - Region Vercel dipin ke Singapore (`sin1` via `vercel.json`) sejajar dengan Supabase `ap-southeast-1`, dipadukan dengan `src/lib/cache.ts` (`unstable_cache` + `revalidateTag` dengan `{ expire: 0 }`), `Cache-Control` HTTP header, `loading.tsx` skeletons di `/`, `/admin`, `/kasir`, fast-path `proxy.ts` tanpa network auth pada rute publik tanpa cookie, RPC `public.get_admin_dashboard_summary()`, pagination 10/halaman di Admin + 8/halaman & Load More di Landing, background prefetch, dan on-demand lazy tab fetching di `/admin`.
   - `src/lib/sound.ts` (Web Audio API Synthesizer: *click*, *cart*, *success*, *alert*, *error* dengan toggle Mute/Unmute).
 - **Target Deploy:** Vercel (`https://cwcoffe.vercel.app`).
 
@@ -208,3 +209,4 @@
 - `2026-12-21`: Inisialisasi `ZettBOT.md` & `prd.md`, setup Supabase Singapore (`fmdkhqbzmdfupvhtlvfp`), deploy awal ke `https://cwcoffe.vercel.app`.
 - `2026-12-21 (Revisi UI Brand Resmi)`: Penyesuaian ke identitas resmi **CW Coffee & Eatery** (Navy-Gold), foto outlet & produk asli, serta 6 menu *Tunjangan Produktif*.
 - `2026-12-21 (Revisi v2.0 Full Control)`: Penambahan manajemen tambah/kurang/urut/duplikat menu, animasi switch kategori Canva Konsep A + Web Audio sound effect, Landing Page CMS Editor, manajemen login & role Admin/Kasir via Edge Function `manage-admin-users`, Realtime bell POS, Shift 24 Jam, Promo/Voucher, Order Tracker, & Inbox Reservasi.
+- `2026-12-21 (Revisi v2.1 Performance & Caching)`: Konversi 27 aset Canva/Menu ke WebP hemat 94,5% (`27.97 MB -> 1.53 MB`), pin Vercel region `sin1`, implementasi `unstable_cache` + `revalidateTag` (`cw-menus`, `cw-settings`, `cw-promos`), `loading.tsx` route skeletons, skip auth network di `proxy.ts` publik tanpa cookie, RPC `get_admin_dashboard_summary()`, pagination 10/halaman Admin & 8/halaman Landing + Load More + background prefetch + lazy-load tab Admin.

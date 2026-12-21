@@ -50,30 +50,15 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
 
-    const jakartaToday = new Intl.DateTimeFormat('en-CA', {
-      timeZone: 'Asia/Jakarta',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    }).format(new Date());
-
-    const todayStart = new Date(`${jakartaToday}T00:00:00+07:00`).toISOString();
-    const todayEnd = new Date(`${jakartaToday}T23:59:59.999+07:00`).toISOString();
-
-    const [{ data: todayOrders }, { count: pendingCount }] = await Promise.all([
-      supabase
-        .from('orders')
-        .select('total_amount, status')
-        .gte('created_at', todayStart)
-        .lte('created_at', todayEnd),
-      supabase
-        .from('orders')
-        .select('id', { count: 'exact', head: true })
-        .eq('status', 'PENDING'),
-    ]);
-
-    const todayPaid = (todayOrders ?? []).filter((o) => o.status === 'PAID');
-    const todayRevenue = todayPaid.reduce((sum, o) => sum + (o.total_amount ?? 0), 0);
+    const { data: rpcSummary } = await supabase.rpc('get_admin_dashboard_summary');
+    const summaryObj = (rpcSummary ?? {}) as {
+      todayRevenue?: number;
+      todayPaidCount?: number;
+      pendingCount?: number;
+      totalMenus?: number;
+      totalMessages?: number;
+      activeShiftLabel?: string | null;
+    };
 
     const total = count ?? 0;
     return NextResponse.json({
@@ -83,10 +68,12 @@ export async function GET(request: NextRequest) {
       limit,
       totalPages: Math.max(1, Math.ceil(total / limit)),
       summary: {
-        todayRevenue,
-        todayPaidCount: todayPaid.length,
-        pendingCount: pendingCount ?? 0,
-        jakartaDate: jakartaToday,
+        todayRevenue: summaryObj.todayRevenue ?? 0,
+        todayPaidCount: summaryObj.todayPaidCount ?? 0,
+        pendingCount: summaryObj.pendingCount ?? 0,
+        totalMenus: summaryObj.totalMenus ?? 0,
+        totalMessages: summaryObj.totalMessages ?? 0,
+        activeShiftLabel: summaryObj.activeShiftLabel ?? null,
       },
     });
   } catch (err) {

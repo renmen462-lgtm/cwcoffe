@@ -170,7 +170,7 @@ export const DEFAULT_LANDING_CONFIG: LandingConfig = {
   hero_subtitle:
     'Selamat datang di CW Coffee & Eatery. Tempat ngopi nyaman, sajian makan lengkap, dan menu Tunjangan Produktif yang siap menemani fokus Anda 24 jam non-stop.',
   hero_cta_text: 'Explore Our Menu',
-  hero_image_url: '/images/canva/hero-navy.png',
+  hero_image_url: '/images/canva/hero-navy.webp',
   hero_spotlight_url: '/images/brand/cw-drinks-lineup.jpg',
   story_badge: 'New Menu • Tunjangan Produktif',
   story_title: 'A Space for #SemangatTiadaBatas — 24 Hours Open',

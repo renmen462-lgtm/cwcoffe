@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminContext } from '@/lib/auth';
+import { invalidateMenuCache } from '@/lib/cache';
 
 const VALID_CATEGORIES = new Set([
   'Coffee',
@@ -92,6 +93,7 @@ export async function PATCH(
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
 
+    invalidateMenuCache();
     return NextResponse.json({ item: data });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Gagal memperbarui menu.';
@@ -123,6 +125,7 @@ export async function DELETE(
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
 
+    invalidateMenuCache();
     return NextResponse.json({ success: true });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Gagal menghapus menu.';
