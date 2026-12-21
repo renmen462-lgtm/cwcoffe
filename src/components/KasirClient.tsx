@@ -21,24 +21,37 @@ import {
   Receipt,
   Coffee,
   ClipboardList,
+  Volume2,
+  VolumeX,
+  Tag,
+  ChefHat,
+  Wallet,
 } from 'lucide-react';
 import {
+  CashierShift,
   MENU_CATEGORIES,
   MenuCategoryFilter,
   MenuItem,
   OrderRecord,
+  PrepStatus,
+  PromoItem,
   StoreSettings,
 } from '@/types/database';
 import { formatJakartaTimeShort, formatRupiah } from '@/lib/format';
 import { BrandLogo } from '@/components/BrandLogo';
 import { ReceiptModal } from '@/components/ReceiptModal';
 import { useToast } from '@/components/ToastProvider';
+import { createClient } from '@/lib/supabase/client';
+import { cwSound, useSoundMuted } from '@/lib/sound';
 
 interface KasirClientProps {
   initialMenus: MenuItem[];
   initialPendingOrders: OrderRecord[];
+  initialPrepOrders: OrderRecord[];
+  initialActiveShift: CashierShift | null;
   settings: StoreSettings;
   adminName: string;
+  isAdmin: boolean;
 }
 
 interface BillLine {
@@ -49,12 +62,17 @@ interface BillLine {
 export function KasirClient({
   initialMenus,
   initialPendingOrders,
+  initialPrepOrders,
+  initialActiveShift,
   settings,
   adminName,
+  isAdmin,
 }: KasirClientProps) {
   const { showToast } = useToast();
 
   const [jakartaClock, setJakartaClock] = useState('--:--:--');
+  const [soundMuted, toggleSound] = useSoundMuted();
+
   useEffect(() => {
     const tick = () => {
       setJakartaClock(
@@ -72,7 +90,7 @@ export function KasirClient({
     return () => clearInterval(id);
   }, []);
 
-  const [leftTab, setLeftTab] = useState<'catalog' | 'pending'>('catalog');
+  const [leftTab, setLeftTab] = useState<'catalog' | 'pending' | 'prep'>('catalog');
   const [category, setCategory] = useState<MenuCategoryFilter>('All');
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -81,14 +99,35 @@ export function KasirClient({
 
   const [pendingOrders, setPendingOrders] =
     useState<OrderRecord[]>(initialPendingOrders);
-  const [loadingPending, setLoadingPending] = useState(false);
+  const [prepOrders, setPrepOrders] = useState<OrderRecord[]>(initialPrepOrders);
+  const [loadingOrders, setLoadingOrders] = useState(false);
 
+  // Active Shift state
+  const [activeShift, setActiveShift] = useState<CashierShift | null>(
+    initialActiveShift
+  );
+  const [shiftModalOpen, setShiftModalOpen] = useState(false);
+  const [shiftLabel, setShiftLabel] = useState('Shift Pagi (06-14)');
+  const [openingCashInput, setOpeningCashInput] = useState('300000');
+  const [closingCashInput, setClosingCashInput] = useState('');
+  const [shiftNotes, setShiftNotes] = useState('');
+  const [shiftLiveTotals, setShiftLiveTotals] = useState({
+    tunai: 0,
+    qris: 0,
+    transfer: 0,
+    ordersCount: 0,
+  });
+  const [savingShift, setSavingShift] = useState(false);
+
+  // Payment Panel state
   const [selectedPending, setSelectedPending] = useState<OrderRecord | null>(null);
   const [walkInLines, setWalkInLines] = useState<BillLine[]>([]);
   const [customerName, setCustomerName] = useState('Walk-in Customer');
   const [orderType, setOrderType] = useState<'Dine-In' | 'Takeaway'>('Dine-In');
   const [tableNumber, setTableNumber] = useState('');
   const [notes, setNotes] = useState('');
+  const [promoInput, setPromoInput] = useState('');
+  const [appliedPromo, setAppliedPromo] = useState<PromoItem | null>(null);
 
   const [paymentMethod, setPaymentMethod] = useState<'TUNAI' | 'QRIS' | 'TRANSFER'>(
     'TUNAI'
@@ -148,25 +187,150 @@ export function KasirClient({
     void loadMenus(category, debouncedSearch);
   }, [category, debouncedSearch, loadMenus]);
 
-  const refreshPendingOrders = useCallback(async () => {
-    setLoadingPending(true);
+  const refreshQueues = useCallback(async () => {
+    setLoadingOrders(true);
     try {
-      const res = await fetch('/api/orders?status=PENDING&limit=40&page=1');
-      const data = (await res.json()) as { items?: OrderRecord[]; error?: string };
-      if (!res.ok) throw new Error(data.error ?? 'Gagal memuat antrean.');
-      setPendingOrders(data.items ?? []);
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Gagal memuat antrean.', 'error');
+      const [pendRes, paidRes] = await Promise.all([
+        fetch('/api/orders?status=PENDING&limit=40&page=1'),
+        fetch('/api/orders?status=PAID&limit=25&page=1'),
+      ]);
+      const pendData = (await pendRes.json()) as { items?: OrderRecord[] };
+      const paidData = (await paidRes.json()) as { items?: OrderRecord[] };
+      if (pendRes.ok) setPendingOrders(pendData.items ?? []);
+      if (paidRes.ok) {
+        setPrepOrders(
+          (paidData.items ?? []).filter((o) => o.prep_status !== 'READY')
+        );
+      }
+    } catch {
+      // ignore transient error
     } finally {
-      setLoadingPending(false);
+      setLoadingOrders(false);
     }
-  }, [showToast]);
+  }, []);
+
+  // Supabase Realtime Subscription for instant Self-Order Bell at POS
+  useEffect(() => {
+    const supabase = createClient();
+    const channel = supabase
+      .channel('cw-kasir-orders-realtime')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'orders' },
+        (payload) => {
+          if (payload.eventType === 'INSERT') {
+            const newOrder = payload.new as { order_code?: string; status?: string };
+            if (newOrder.status === 'PENDING') {
+              cwSound.play('alert');
+              showToast(
+                `Pesanan baru ${newOrder.order_code ?? ''} masuk ke antrean!`,
+                'info'
+              );
+            }
+          }
+          void refreshQueues();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [refreshQueues, showToast]);
+
+  const openShiftModal = async () => {
+    try {
+      const res = await fetch('/api/shifts');
+      const data = (await res.json()) as {
+        activeShift?: CashierShift | null;
+        liveTotals?: {
+          tunai: number;
+          qris: number;
+          transfer: number;
+          ordersCount: number;
+        };
+      };
+      if (res.ok) {
+        setActiveShift(data.activeShift ?? null);
+        if (data.liveTotals) setShiftLiveTotals(data.liveTotals);
+        if (data.activeShift && data.liveTotals) {
+          setClosingCashInput(
+            String(data.activeShift.opening_cash + data.liveTotals.tunai)
+          );
+        }
+      }
+    } catch {
+      // fallback to existing state
+    }
+    setShiftModalOpen(true);
+  };
+
+  const handleOpenShift = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingShift(true);
+    try {
+      const res = await fetch('/api/shifts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          shift_label: shiftLabel,
+          opening_cash: Number(openingCashInput || 0),
+          notes: shiftNotes,
+        }),
+      });
+      const data = (await res.json()) as { shift?: CashierShift; error?: string };
+      if (!res.ok || !data.shift) throw new Error(data.error ?? 'Gagal buka shift.');
+      setActiveShift(data.shift);
+      setShiftNotes('');
+      cwSound.play('success');
+      showToast(`${data.shift.shift_label} resmi dibuka!`, 'success');
+      setShiftModalOpen(false);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal buka shift.', 'error');
+    } finally {
+      setSavingShift(false);
+    }
+  };
+
+  const handleCloseShift = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeShift) return;
+    setSavingShift(true);
+    try {
+      const res = await fetch('/api/shifts', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: activeShift.id,
+          closing_cash: Number(closingCashInput || 0),
+          notes: shiftNotes,
+        }),
+      });
+      const data = (await res.json()) as { shift?: CashierShift; error?: string };
+      if (!res.ok || !data.shift) throw new Error(data.error ?? 'Gagal tutup shift.');
+      const variance = data.shift.cash_variance ?? 0;
+      setActiveShift(null);
+      setShiftNotes('');
+      cwSound.play('success');
+      showToast(
+        `Shift ditutup! Selisih kas: ${formatRupiah(variance)}`,
+        variance === 0 ? 'success' : 'info'
+      );
+      setShiftModalOpen(false);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal tutup shift.', 'error');
+    } finally {
+      setSavingShift(false);
+    }
+  };
 
   const addMenuToBill = (menu: MenuItem) => {
     if (!menu.is_available) {
+      cwSound.play('error');
       showToast(`${menu.name} sedang ditandai Habis.`, 'error');
       return;
     }
+    cwSound.play('cart');
     if (selectedPending) {
       setSelectedPending(null);
     }
@@ -182,6 +346,7 @@ export function KasirClient({
   };
 
   const updateWalkInQty = (menuId: number, delta: number) => {
+    cwSound.play('click');
     setWalkInLines((prev) =>
       prev
         .map((l) =>
@@ -191,9 +356,25 @@ export function KasirClient({
     );
   };
 
+  const walkInSubtotal = walkInLines.reduce(
+    (sum, l) => sum + l.menu.price * l.quantity,
+    0
+  );
+
+  const walkInDiscount = (() => {
+    if (!appliedPromo || walkInSubtotal < appliedPromo.min_order) return 0;
+    if (appliedPromo.discount_type === 'PERCENT') {
+      return Math.min(
+        walkInSubtotal,
+        Math.floor((walkInSubtotal * appliedPromo.discount_value) / 100)
+      );
+    }
+    return Math.min(walkInSubtotal, appliedPromo.discount_value);
+  })();
+
   const activeTotal = selectedPending
     ? selectedPending.total_amount
-    : walkInLines.reduce((sum, l) => sum + l.menu.price * l.quantity, 0);
+    : Math.max(0, walkInSubtotal - walkInDiscount);
 
   const cashReceivedNum = Number.parseInt(
     cashReceivedInput.replace(/[^0-9]/g, '') || '0',
@@ -202,7 +383,27 @@ export function KasirClient({
   const changeAmount =
     paymentMethod === 'TUNAI' ? Math.max(0, cashReceivedNum - activeTotal) : 0;
 
+  const handleApplyPromo = async () => {
+    const code = promoInput.trim().toUpperCase();
+    if (!code) return;
+    try {
+      const res = await fetch(
+        `/api/promos?code=${encodeURIComponent(code)}&subtotal=${walkInSubtotal}`
+      );
+      const data = (await res.json()) as { promo?: PromoItem; error?: string };
+      if (!res.ok || !data.promo) throw new Error(data.error ?? 'Promo tidak valid.');
+      setAppliedPromo(data.promo);
+      cwSound.play('cart');
+      showToast(`Promo ${data.promo.code} diterapkan!`, 'success');
+    } catch (err) {
+      cwSound.play('error');
+      setAppliedPromo(null);
+      showToast(err instanceof Error ? err.message : 'Promo tidak berlaku.', 'error');
+    }
+  };
+
   const handleLoadPendingOrder = (order: OrderRecord) => {
+    cwSound.play('click');
     setSelectedPending(order);
     setCashReceivedInput(String(order.total_amount));
     showToast(`Order ${order.order_code} dimuat ke panel pembayaran.`, 'info');
@@ -217,6 +418,7 @@ export function KasirClient({
     }
 
     if (paymentMethod === 'TUNAI' && cashReceivedNum < activeTotal) {
+      cwSound.play('error');
       showToast(
         `Uang tunai kurang ${formatRupiah(activeTotal - cashReceivedNum)}.`,
         'error'
@@ -242,9 +444,11 @@ export function KasirClient({
         }
 
         setPendingOrders((prev) => prev.filter((o) => o.id !== selectedPending.id));
+        setPrepOrders((prev) => [data.order!, ...prev]);
         setSelectedPending(null);
         setCashReceivedInput('');
         setReceiptOrder(data.order);
+        cwSound.play('success');
         showToast(`Pembayaran ${data.order.order_code} LUNAS!`, 'success');
       } else {
         const res = await fetch('/api/orders', {
@@ -256,6 +460,10 @@ export function KasirClient({
             order_type: orderType,
             table_number: orderType === 'Dine-In' ? tableNumber.trim() : '',
             notes: notes.trim(),
+            promo_code:
+              appliedPromo && walkInSubtotal >= appliedPromo.min_order
+                ? appliedPromo.code
+                : null,
             payment_method: paymentMethod,
             cash_received: paymentMethod === 'TUNAI' ? cashReceivedNum : activeTotal,
             items: walkInLines.map((l) => ({
@@ -273,17 +481,48 @@ export function KasirClient({
         setCustomerName('Walk-in Customer');
         setTableNumber('');
         setNotes('');
+        setPromoInput('');
+        setAppliedPromo(null);
         setCashReceivedInput('');
+        setPrepOrders((prev) => [data.order!, ...prev]);
         setReceiptOrder(data.order);
+        cwSound.play('success');
         showToast(`Transaksi ${data.order.order_code} berhasil dibayar!`, 'success');
       }
     } catch (err) {
+      cwSound.play('error');
       showToast(
         err instanceof Error ? err.message : 'Gagal memproses pembayaran.',
         'error'
       );
     } finally {
       setProcessingPayment(false);
+    }
+  };
+
+  const handleUpdatePrepStatus = async (orderId: number, nextPrep: PrepStatus) => {
+    cwSound.play('click');
+    setPrepOrders((prev) =>
+      nextPrep === 'READY'
+        ? prev.filter((o) => o.id !== orderId)
+        : prev.map((o) => (o.id === orderId ? { ...o, prep_status: nextPrep } : o))
+    );
+    try {
+      const res = await fetch(`/api/orders/${orderId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'prep', prep_status: nextPrep }),
+      });
+      if (!res.ok) throw new Error('Gagal update status barista.');
+      showToast(
+        nextPrep === 'READY'
+          ? 'Pesanan ditandai SIAP DISAJIKAN!'
+          : 'Pesanan masuk proses racikan Barista.',
+        'success'
+      );
+    } catch (err) {
+      void refreshQueues();
+      showToast(err instanceof Error ? err.message : 'Gagal update.', 'error');
     }
   };
 
@@ -316,38 +555,69 @@ export function KasirClient({
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F4F7FA] text-[#0B2154]">
-      {/* POS Top Navigation */}
       <header className="sticky top-0 z-30 bg-[#0B2154] text-white border-b border-[#D99B16]/30">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-3">
+          <div className="flex items-center gap-2.5">
             <Link href="/">
               <BrandLogo light compact />
             </Link>
-            <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#07163A] border border-[#D99B16]/40 text-xs font-semibold text-[#F3C969]">
+            <span className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#07163A] border border-[#D99B16]/40 text-xs font-semibold text-[#F3C969]">
               <Clock className="w-3.5 h-3.5" />
               POS 24 Jam • {jakartaClock} WIB
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <button
+              type="button"
+              onClick={openShiftModal}
+              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
+                activeShift
+                  ? 'bg-emerald-950/70 border-emerald-400/50 text-emerald-200'
+                  : 'bg-amber-950/60 border-amber-400/50 text-amber-200'
+              }`}
+            >
+              <Wallet className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">
+                {activeShift ? activeShift.shift_label : 'Buka Shift'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleSound}
+              className="p-2 rounded-xl bg-white/10 hover:bg-white/20 cursor-pointer"
+              title={soundMuted ? 'Aktifkan suara' : 'Matikan suara'}
+            >
+              {soundMuted ? (
+                <VolumeX className="w-4 h-4 text-slate-300" />
+              ) : (
+                <Volume2 className="w-4 h-4 text-[#F3C969]" />
+              )}
+            </button>
+
             <Link
               href="/"
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold transition-colors"
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold transition-colors"
             >
               <Home className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Landing</span>
             </Link>
-            <Link
-              href="/admin"
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#D99B16] hover:bg-[#B8820E] text-[#07163A] text-xs font-bold transition-colors"
-            >
-              <LayoutDashboard className="w-3.5 h-3.5" />
-              <span>Admin</span>
-            </Link>
+
+            {isAdmin && (
+              <Link
+                href="/admin"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#D99B16] hover:bg-[#B8820E] text-[#07163A] text-xs font-bold transition-colors"
+              >
+                <LayoutDashboard className="w-3.5 h-3.5" />
+                <span>Admin</span>
+              </Link>
+            )}
+
             <form action="/auth/signout" method="post">
               <button
                 type="submit"
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-white/20 hover:bg-white/10 text-xs font-semibold transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl border border-white/20 hover:bg-white/10 text-xs font-semibold transition-colors cursor-pointer"
                 title={`Keluar (${adminName})`}
               >
                 <LogOut className="w-3.5 h-3.5" />
@@ -360,12 +630,15 @@ export function KasirClient({
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 grid lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-7 xl:col-span-8 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-3 rounded-2xl border border-[#DCE4EE] shadow-xs">
-            <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-white p-3 rounded-2xl border border-[#DCE4EE] shadow-xs">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={() => setLeftTab('catalog')}
-                className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+                onClick={() => {
+                  cwSound.play('click');
+                  setLeftTab('catalog');
+                }}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
                   leftTab === 'catalog'
                     ? 'bg-[#0B2154] text-white shadow-xs'
                     : 'bg-[#F4F7FA] text-[#52627A] hover:text-[#0B2154]'
@@ -377,20 +650,42 @@ export function KasirClient({
               <button
                 type="button"
                 onClick={() => {
+                  cwSound.play('click');
                   setLeftTab('pending');
-                  void refreshPendingOrders();
+                  void refreshQueues();
                 }}
-                className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
                   leftTab === 'pending'
                     ? 'bg-[#0B2154] text-white shadow-xs'
                     : 'bg-[#F4F7FA] text-[#52627A] hover:text-[#0B2154]'
                 }`}
               >
                 <ClipboardList className="w-4 h-4" />
-                <span>Antrean Self-Order</span>
+                <span>Antrean Bayar</span>
                 {pendingOrders.length > 0 && (
                   <span className="px-2 py-0.5 rounded-full bg-[#D99B16] text-[#07163A] text-[11px] font-bold">
                     {pendingOrders.length}
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  cwSound.play('click');
+                  setLeftTab('prep');
+                  void refreshQueues();
+                }}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+                  leftTab === 'prep'
+                    ? 'bg-[#0B2154] text-white shadow-xs'
+                    : 'bg-[#F4F7FA] text-[#52627A] hover:text-[#0B2154]'
+                }`}
+              >
+                <ChefHat className="w-4 h-4" />
+                <span>Dapur Barista</span>
+                {prepOrders.length > 0 && (
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[11px] font-bold">
+                    {prepOrders.length}
                   </span>
                 )}
               </button>
@@ -399,18 +694,19 @@ export function KasirClient({
             <button
               type="button"
               onClick={() => {
+                cwSound.play('click');
                 if (leftTab === 'catalog') {
                   menuCacheRef.current.clear();
                   void loadMenus(category, debouncedSearch, true);
                 } else {
-                  void refreshPendingOrders();
+                  void refreshQueues();
                 }
               }}
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] hover:bg-slate-200 text-xs font-semibold cursor-pointer"
             >
               <RefreshCw
                 className={`w-3.5 h-3.5 ${
-                  loadingMenus || loadingPending ? 'animate-spin' : ''
+                  loadingMenus || loadingOrders ? 'animate-spin' : ''
                 }`}
               />
               <span>Refresh</span>
@@ -418,7 +714,7 @@ export function KasirClient({
           </div>
 
           <AnimatePresence mode="wait">
-            {leftTab === 'catalog' ? (
+            {leftTab === 'catalog' && (
               <motion.div
                 key="tab-catalog"
                 initial={{ opacity: 0, y: 10 }}
@@ -445,7 +741,10 @@ export function KasirClient({
                       <button
                         key={cat}
                         type="button"
-                        onClick={() => setCategory(cat)}
+                        onClick={() => {
+                          cwSound.play('click');
+                          setCategory(cat);
+                        }}
                         className={`relative px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap cursor-pointer ${
                           active ? 'text-white' : 'text-[#52627A] bg-[#F4F7FA]'
                         }`}
@@ -466,16 +765,19 @@ export function KasirClient({
                 <AnimatePresence mode="wait">
                   <motion.div
                     key={`${category}-${debouncedSearch}`}
-                    initial={{ opacity: 0, y: 8 }}
+                    initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -6 }}
+                    exit={{ opacity: 0, y: -8 }}
                     transition={{ duration: 0.2 }}
                     className="grid grid-cols-2 sm:grid-cols-3 gap-3"
                   >
-                    {menus.map((item) => (
-                      <button
+                    {menus.map((item, idx) => (
+                      <motion.button
                         key={item.id}
                         type="button"
+                        initial={{ opacity: 0, scale: 0.96 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        transition={{ duration: 0.18, delay: idx * 0.02 }}
                         disabled={!item.is_available}
                         onClick={() => addMenuToBill(item)}
                         className={`text-left group rounded-2xl border border-[#DCE4EE] bg-[#F4F7FA] hover:border-[#D99B16] hover:shadow-md transition-all overflow-hidden flex flex-col cursor-pointer ${
@@ -507,12 +809,14 @@ export function KasirClient({
                             {formatRupiah(item.price)}
                           </p>
                         </div>
-                      </button>
+                      </motion.button>
                     ))}
                   </motion.div>
                 </AnimatePresence>
               </motion.div>
-            ) : (
+            )}
+
+            {leftTab === 'pending' && (
               <motion.div
                 key="tab-pending"
                 initial={{ opacity: 0, y: 10 }}
@@ -528,7 +832,7 @@ export function KasirClient({
                       Semua antrean self-order sudah lunas
                     </p>
                     <p className="text-xs mt-1">
-                      Pesanan baru dari pelanggan di landing page akan muncul di sini.
+                      Pesanan baru dari pelanggan muncul otomatis secara real-time di sini.
                     </p>
                   </div>
                 ) : (
@@ -591,6 +895,82 @@ export function KasirClient({
                 )}
               </motion.div>
             )}
+
+            {leftTab === 'prep' && (
+              <motion.div
+                key="tab-prep"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.2 }}
+                className="bg-white p-4 sm:p-5 rounded-3xl border border-[#DCE4EE] shadow-xs space-y-3"
+              >
+                {prepOrders.length === 0 ? (
+                  <div className="text-center py-12 text-[#52627A]">
+                    <ChefHat className="w-10 h-10 mx-auto text-[#D99B16] mb-2 opacity-75" />
+                    <p className="font-semibold text-[#0B2154]">
+                      Tidak ada minuman yang sedang antri diracik
+                    </p>
+                  </div>
+                ) : (
+                  prepOrders.map((order) => (
+                    <div
+                      key={order.id}
+                      className="p-4 rounded-2xl bg-[#F4F7FA] border border-[#DCE4EE] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono font-bold text-sm text-[#0B2154]">
+                            {order.order_code}
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                              order.prep_status === 'PREPARING'
+                                ? 'bg-blue-100 text-blue-800'
+                                : 'bg-amber-100 text-amber-800'
+                            }`}
+                          >
+                            {order.prep_status === 'PREPARING'
+                              ? 'SEDANG DIRACIK'
+                              : 'ANTRI BARISTA'}
+                          </span>
+                        </div>
+                        <p className="text-sm font-semibold">
+                          {order.customer_name} • {order.order_type}
+                          {order.table_number ? ` (${order.table_number})` : ''}
+                        </p>
+                        <p className="text-xs text-[#52627A]">
+                          {(order.order_items ?? [])
+                            .map((i) => `${i.menu_name} x${i.quantity}`)
+                            .join(', ')}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        {order.prep_status !== 'PREPARING' && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleUpdatePrepStatus(order.id, 'PREPARING')
+                            }
+                            className="px-3 py-2 rounded-xl bg-[#0B2154] text-white text-xs font-semibold cursor-pointer"
+                          >
+                            Mulai Racik
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleUpdatePrepStatus(order.id, 'READY')}
+                          className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
+                        >
+                          Siap Disajikan
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </motion.div>
+            )}
           </AnimatePresence>
         </div>
 
@@ -616,6 +996,8 @@ export function KasirClient({
                 onClick={() => {
                   setSelectedPending(null);
                   setWalkInLines([]);
+                  setAppliedPromo(null);
+                  setPromoInput('');
                   setCashReceivedInput('');
                 }}
                 className="text-xs px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 cursor-pointer"
@@ -626,7 +1008,7 @@ export function KasirClient({
           </div>
 
           <form onSubmit={handleCompletePayment} className="p-5 space-y-4">
-            <div className="max-h-56 overflow-y-auto space-y-2 pr-1">
+            <div className="max-h-52 overflow-y-auto space-y-2 pr-1">
               {selectedPending ? (
                 (selectedPending.order_items ?? []).map((item, idx) => (
                   <div
@@ -646,7 +1028,7 @@ export function KasirClient({
                 ))
               ) : walkInLines.length === 0 ? (
                 <div className="text-center py-8 px-3 rounded-2xl border border-dashed border-[#CBD5E1] text-xs text-[#52627A]">
-                  Ketuk menu di sebelah kiri atau pilih antrean Self-Order untuk mulai transaksi pembayaran.
+                  Ketuk menu di sebelah kiri atau pilih antrean bayar untuk memulai transaksi.
                 </div>
               ) : (
                 walkInLines.map((line) => (
@@ -694,44 +1076,73 @@ export function KasirClient({
             </div>
 
             {!selectedPending && walkInLines.length > 0 && (
-              <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[#DCE4EE]">
-                <input
-                  type="text"
-                  value={customerName}
-                  onChange={(e) => setCustomerName(e.target.value)}
-                  placeholder="Nama pelanggan"
-                  className="col-span-2 px-3 py-2 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-xs focus:outline-none focus:ring-2 focus:ring-[#D99B16]"
-                />
-                <select
-                  value={orderType}
-                  onChange={(e) =>
-                    setOrderType(
-                      e.target.value === 'Takeaway' ? 'Takeaway' : 'Dine-In'
-                    )
-                  }
-                  className="px-3 py-2 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-xs font-semibold"
-                >
-                  <option value="Dine-In">Dine-In</option>
-                  <option value="Takeaway">Takeaway</option>
-                </select>
-                <input
-                  type="text"
-                  value={tableNumber}
-                  onChange={(e) => setTableNumber(e.target.value)}
-                  placeholder={orderType === 'Dine-In' ? 'No. Meja' : 'Takeaway'}
-                  disabled={orderType === 'Takeaway'}
-                  className="px-3 py-2 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-xs disabled:opacity-50"
-                />
+              <div className="space-y-2 pt-2 border-t border-[#DCE4EE]">
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    value={customerName}
+                    onChange={(e) => setCustomerName(e.target.value)}
+                    placeholder="Nama pelanggan"
+                    className="col-span-2 px-3 py-2 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-xs"
+                  />
+                  <select
+                    value={orderType}
+                    onChange={(e) =>
+                      setOrderType(
+                        e.target.value === 'Takeaway' ? 'Takeaway' : 'Dine-In'
+                      )
+                    }
+                    className="px-3 py-2 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-xs font-semibold"
+                  >
+                    <option value="Dine-In">Dine-In</option>
+                    <option value="Takeaway">Takeaway</option>
+                  </select>
+                  <input
+                    type="text"
+                    value={tableNumber}
+                    onChange={(e) => setTableNumber(e.target.value)}
+                    placeholder={orderType === 'Dine-In' ? 'No. Meja' : 'Takeaway'}
+                    disabled={orderType === 'Takeaway'}
+                    className="px-3 py-2 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-xs disabled:opacity-50"
+                  />
+                </div>
+                <div className="flex gap-1.5">
+                  <div className="relative flex-1">
+                    <Tag className="w-3.5 h-3.5 text-[#52627A] absolute left-2.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={promoInput}
+                      onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
+                      placeholder="Kode promo..."
+                      className="w-full pl-8 pr-2 py-1.5 rounded-lg bg-[#F4F7FA] border border-[#DCE4EE] font-mono text-xs uppercase"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleApplyPromo}
+                    className="px-3 py-1.5 rounded-lg bg-[#0B2154] text-white text-xs font-semibold cursor-pointer"
+                  >
+                    Pakai
+                  </button>
+                </div>
               </div>
             )}
 
-            <div className="p-3.5 rounded-2xl bg-[#0B2154]/5 border border-[#DCE4EE] flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-[#52627A]">
-                Total Bayar
-              </span>
-              <span className="font-mono text-xl font-bold text-[#0B2154]">
-                {formatRupiah(activeTotal)}
-              </span>
+            <div className="p-3.5 rounded-2xl bg-[#0B2154]/5 border border-[#DCE4EE] space-y-1">
+              {walkInDiscount > 0 && !selectedPending && (
+                <div className="flex items-center justify-between text-xs text-emerald-700 font-semibold">
+                  <span>Diskon ({appliedPromo?.code})</span>
+                  <span className="font-mono">-{formatRupiah(walkInDiscount)}</span>
+                </div>
+              )}
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold uppercase tracking-wider text-[#52627A]">
+                  Total Bayar
+                </span>
+                <span className="font-mono text-xl font-bold text-[#0B2154]">
+                  {formatRupiah(activeTotal)}
+                </span>
+              </div>
             </div>
 
             <div className="space-y-2">
@@ -747,7 +1158,10 @@ export function KasirClient({
                   <button
                     key={m.id}
                     type="button"
-                    onClick={() => setPaymentMethod(m.id)}
+                    onClick={() => {
+                      cwSound.play('click');
+                      setPaymentMethod(m.id);
+                    }}
                     className={`flex flex-col items-center justify-center gap-1 py-2.5 px-2 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
                       paymentMethod === m.id
                         ? 'bg-[#0B2154] text-white border-[#0B2154] shadow-xs'
@@ -858,6 +1272,138 @@ export function KasirClient({
           </form>
         </aside>
       </main>
+
+      {/* Shift 24h Modal */}
+      <AnimatePresence>
+        {shiftModalOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="w-full max-w-md bg-white rounded-3xl p-6 shadow-2xl border border-[#DCE4EE] space-y-4"
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="font-display text-xl font-bold text-[#0B2154]">
+                  {activeShift ? 'Tutup Shift Kasir 24 Jam' : 'Buka Shift Kasir Baru'}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setShiftModalOpen(false)}
+                  className="text-xs text-[#52627A] hover:text-[#0B2154] font-semibold cursor-pointer"
+                >
+                  Tutup
+                </button>
+              </div>
+
+              {activeShift ? (
+                <form onSubmit={handleCloseShift} className="space-y-3 text-xs">
+                  <div className="p-3.5 rounded-2xl bg-[#F4F7FA] border border-[#DCE4EE] space-y-1.5">
+                    <div className="flex justify-between">
+                      <span>Shift Aktif</span>
+                      <strong>{activeShift.shift_label}</strong>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Modal Kas Awal</span>
+                      <span className="font-mono font-bold">
+                        {formatRupiah(activeShift.opening_cash)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Penjualan Tunai ({shiftLiveTotals.ordersCount} order)</span>
+                      <span className="font-mono font-bold">
+                        {formatRupiah(shiftLiveTotals.tunai)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Penjualan QRIS & Transfer</span>
+                      <span className="font-mono">
+                        {formatRupiah(shiftLiveTotals.qris + shiftLiveTotals.transfer)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between pt-1 border-t border-[#DCE4EE] font-bold text-[#0B2154]">
+                      <span>Estimasi Uang Laci Tunai</span>
+                      <span className="font-mono">
+                        {formatRupiah(activeShift.opening_cash + shiftLiveTotals.tunai)}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block font-semibold text-[#52627A] mb-1">
+                      Jumlah Uang Tunai Fisik di Laci (Rp)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      required
+                      value={closingCashInput}
+                      onChange={(e) => setClosingCashInput(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] font-mono text-sm font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-[#52627A] mb-1">
+                      Catatan Serah Terima Shift
+                    </label>
+                    <input
+                      type="text"
+                      value={shiftNotes}
+                      onChange={(e) => setShiftNotes(e.target.value)}
+                      placeholder="Misal: Laci aman, lanjut shift malam"
+                      className="w-full px-3.5 py-2 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE]"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={savingShift}
+                    className="w-full py-3 rounded-xl bg-[#0B2154] text-white font-bold text-sm cursor-pointer disabled:opacity-60"
+                  >
+                    {savingShift ? 'Menutup Shift...' : 'Konfirmasi Tutup Shift'}
+                  </button>
+                </form>
+              ) : (
+                <form onSubmit={handleOpenShift} className="space-y-3 text-xs">
+                  <div>
+                    <label className="block font-semibold text-[#52627A] mb-1">
+                      Pilih Jadwal Shift 24 Jam
+                    </label>
+                    <select
+                      value={shiftLabel}
+                      onChange={(e) => setShiftLabel(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] font-semibold"
+                    >
+                      <option value="Shift Pagi (06-14)">Shift Pagi (06:00 - 14:00)</option>
+                      <option value="Shift Sore (14-22)">Shift Sore (14:00 - 22:00)</option>
+                      <option value="Shift Malam (22-06)">Shift Malam (22:00 - 06:00)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-[#52627A] mb-1">
+                      Modal Kas Awal Laci (Rp)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      required
+                      value={openingCashInput}
+                      onChange={(e) => setOpeningCashInput(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] font-mono text-sm font-bold"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={savingShift}
+                    className="w-full py-3 rounded-xl bg-[#D99B16] text-[#07163A] font-bold text-sm cursor-pointer disabled:opacity-60"
+                  >
+                    {savingShift ? 'Membuka Shift...' : 'Mulai Shift Kasir'}
+                  </button>
+                </form>
+              )}
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
 
       <AnimatePresence>
         {confirmCancelOrder && (

@@ -17,19 +17,35 @@ import {
   TrendingUp,
   ShoppingBag,
   Coffee,
-  Settings,
   X,
   Eye,
   Clock,
   ChevronLeft,
   ChevronRight,
   KeyRound,
+  LayoutTemplate,
+  Users,
+  Tag,
+  Inbox,
+  Copy,
+  Shield,
+  Ban,
+  CheckCircle2,
+  ArrowUp,
+  ArrowDown,
 } from 'lucide-react';
 import {
+  CashierShift,
+  ContactMessageItem,
+  DEFAULT_LANDING_CONFIG,
+  LandingConfig,
   MENU_CATEGORIES,
+  MenuCategory,
   MenuCategoryFilter,
   MenuItem,
   OrderRecord,
+  PromoItem,
+  StaffUserItem,
   StoreSettings,
 } from '@/types/database';
 import { formatJakartaDateTime, formatRupiah } from '@/lib/format';
@@ -37,6 +53,7 @@ import { BrandLogo } from '@/components/BrandLogo';
 import { ReceiptModal } from '@/components/ReceiptModal';
 import { useToast } from '@/components/ToastProvider';
 import { createClient } from '@/lib/supabase/client';
+import { cwSound } from '@/lib/sound';
 
 interface AdminClientProps {
   initialMenus: MenuItem[];
@@ -48,7 +65,12 @@ interface AdminClientProps {
     pendingCount: number;
   };
   initialSettings: StoreSettings;
+  initialShifts: CashierShift[];
+  initialPromos: PromoItem[];
+  initialMessages: ContactMessageItem[];
   adminEmail: string;
+  isSuperAdmin: boolean;
+  currentUserId: string;
 }
 
 const IMAGE_PRESETS = [
@@ -63,22 +85,27 @@ const IMAGE_PRESETS = [
   { label: 'Chocolate Croissant', url: '/images/menu/chocolate-croissant.png' },
 ];
 
+type AdminTab = 'menus' | 'landing' | 'users' | 'orders' | 'promos' | 'inbox';
+
 export function AdminClient({
   initialMenus,
   initialOrders,
   initialOrdersTotal,
   initialSummary,
   initialSettings,
+  initialShifts,
+  initialPromos,
+  initialMessages,
   adminEmail,
+  isSuperAdmin,
+  currentUserId,
 }: AdminClientProps) {
   const { showToast } = useToast();
 
-  const [activeTab, setActiveTab] = useState<'menus' | 'orders' | 'settings'>(
-    'menus'
-  );
-
+  const [activeTab, setActiveTab] = useState<AdminTab>('menus');
   const [summary, setSummary] = useState(initialSummary);
 
+  // 1. MENUS STATE
   const [menus, setMenus] = useState<MenuItem[]>(initialMenus);
   const [menuCategory, setMenuCategory] = useState<MenuCategoryFilter>('All');
   const [menuSearch, setMenuSearch] = useState('');
@@ -91,19 +118,46 @@ export function AdminClient({
   const [menuModalOpen, setMenuModalOpen] = useState(false);
   const [editingMenu, setEditingMenu] = useState<MenuItem | null>(null);
   const [formName, setFormName] = useState('');
-  const [formCategory, setFormCategory] =
-    useState<MenuItem['category']>('Coffee');
+  const [formCategory, setFormCategory] = useState<MenuCategory>('Coffee');
   const [formDescription, setFormDescription] = useState('');
   const [formPrice, setFormPrice] = useState('');
-  const [formImageUrl, setFormImageUrl] = useState('/images/menu/kopi-susu-sahabat.png');
+  const [formSortOrder, setFormSortOrder] = useState('10');
+  const [formImageUrl, setFormImageUrl] = useState(
+    '/images/menu/kopi-susu-sahabat.png'
+  );
   const [formPopular, setFormPopular] = useState(false);
   const [formAvailable, setFormAvailable] = useState(true);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [savingMenu, setSavingMenu] = useState(false);
 
-  const [deleteTarget, setDeleteTarget] = useState<MenuItem | null>(null);
+  const [deleteMenuTarget, setDeleteMenuTarget] = useState<MenuItem | null>(null);
   const [deletingMenu, setDeletingMenu] = useState(false);
 
+  // 2. LANDING PAGE CMS STATE
+  const [settings, setSettings] = useState<StoreSettings>(initialSettings);
+  const [cms, setCms] = useState<LandingConfig>({
+    ...DEFAULT_LANDING_CONFIG,
+    ...(initialSettings.landing_config ?? {}),
+  });
+  const [savingCms, setSavingCms] = useState(false);
+  const [uploadingCmsSlot, setUploadingCmsSlot] = useState<string | null>(null);
+
+  // 3. ADMIN & STAFF USERS STATE
+  const [staffUsers, setStaffUsers] = useState<StaffUserItem[]>([]);
+  const [loadingUsers, setLoadingUsers] = useState(false);
+  const [userModalOpen, setUserModalOpen] = useState(false);
+  const [editingUser, setEditingUser] = useState<StaffUserItem | null>(null);
+  const [userFormName, setUserFormName] = useState('');
+  const [userFormEmail, setUserFormEmail] = useState('');
+  const [userFormPassword, setUserFormPassword] = useState('');
+  const [userFormRole, setUserFormRole] = useState<StaffUserItem['role']>('kasir');
+  const [savingUser, setSavingUser] = useState(false);
+  const [deleteUserTarget, setDeleteUserTarget] = useState<StaffUserItem | null>(
+    null
+  );
+  const [deletingUser, setDeletingUser] = useState(false);
+
+  // 4. ORDERS & SHIFTS STATE
   const [orders, setOrders] = useState<OrderRecord[]>(initialOrders);
   const [ordersTotal, setOrdersTotal] = useState(initialOrdersTotal);
   const [ordersPage, setOrdersPage] = useState(1);
@@ -117,8 +171,25 @@ export function AdminClient({
   const [orderDate, setOrderDate] = useState('');
   const [loadingOrders, setLoadingOrders] = useState(false);
   const [receiptOrder, setReceiptOrder] = useState<OrderRecord | null>(null);
+  const [deleteOrderTarget, setDeleteOrderTarget] = useState<OrderRecord | null>(
+    null
+  );
+  const [deletingOrder, setDeletingOrder] = useState(false);
+  const [shifts, setShifts] = useState<CashierShift[]>(initialShifts);
 
-  const [settings, setSettings] = useState<StoreSettings>(initialSettings);
+  // 5. PROMOS STATE
+  const [promos, setPromos] = useState<PromoItem[]>(initialPromos);
+  const [promoCodeInput, setPromoCodeInput] = useState('');
+  const [promoDescInput, setPromoDescInput] = useState('');
+  const [promoTypeInput, setPromoTypeInput] = useState<'PERCENT' | 'FIXED'>(
+    'PERCENT'
+  );
+  const [promoValueInput, setPromoValueInput] = useState('10');
+  const [promoMinInput, setPromoMinInput] = useState('30000');
+  const [savingPromo, setSavingPromo] = useState(false);
+
+  // 6. INBOX & ACCOUNT SETTINGS STATE
+  const [messages, setMessages] = useState<ContactMessageItem[]>(initialMessages);
   const [savingSettings, setSavingSettings] = useState(false);
   const [uploadingQris, setUploadingQris] = useState(false);
   const [newPassword, setNewPassword] = useState('');
@@ -188,8 +259,11 @@ export function AdminClient({
         page: String(ordersPage),
         limit: '12',
       });
-      const res = await fetch(`/api/orders?${params.toString()}`);
-      const data = (await res.json()) as {
+      const [ordRes, shiftRes] = await Promise.all([
+        fetch(`/api/orders?${params.toString()}`),
+        fetch('/api/shifts'),
+      ]);
+      const data = (await ordRes.json()) as {
         items?: OrderRecord[];
         total?: number;
         totalPages?: number;
@@ -200,11 +274,16 @@ export function AdminClient({
         };
         error?: string;
       };
-      if (!res.ok) throw new Error(data.error ?? 'Gagal memuat transaksi.');
+      if (!ordRes.ok) throw new Error(data.error ?? 'Gagal memuat transaksi.');
       setOrders(data.items ?? []);
       setOrdersTotal(data.total ?? 0);
       setOrdersTotalPages(data.totalPages ?? 1);
       if (data.summary) setSummary(data.summary);
+
+      if (shiftRes.ok) {
+        const sData = (await shiftRes.json()) as { shifts?: CashierShift[] };
+        if (sData.shifts) setShifts(sData.shifts);
+      }
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Gagal memuat laporan.', 'error');
     } finally {
@@ -221,12 +300,41 @@ export function AdminClient({
     void fetchOrders();
   }, [fetchOrders]);
 
+  const fetchStaffUsers = useCallback(async () => {
+    setLoadingUsers(true);
+    try {
+      const res = await fetch('/api/admin/users');
+      const data = (await res.json()) as { users?: StaffUserItem[]; error?: string };
+      if (!res.ok) throw new Error(data.error ?? 'Gagal memuat akun.');
+      setStaffUsers(data.users ?? []);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal memuat akun.', 'error');
+    } finally {
+      setLoadingUsers(false);
+    }
+  }, [showToast]);
+
+  // --- Helper upload to Supabase Storage ---
+  const uploadFileToStorage = async (file: File, folder: string): Promise<string> => {
+    const fd = new FormData();
+    fd.append('file', file);
+    fd.append('folder', folder);
+    const res = await fetch('/api/upload', { method: 'POST', body: fd });
+    const data = (await res.json()) as { url?: string; error?: string };
+    if (!res.ok || !data.url) {
+      throw new Error(data.error ?? 'Upload gambar gagal.');
+    }
+    return data.url;
+  };
+
+  // --- MENU HANDLERS ---
   const openCreateModal = () => {
     setEditingMenu(null);
     setFormName('');
     setFormCategory('Coffee');
     setFormDescription('');
     setFormPrice('20000');
+    setFormSortOrder('15');
     setFormImageUrl('/images/menu/kopi-susu-sahabat.png');
     setFormPopular(false);
     setFormAvailable(true);
@@ -239,9 +347,23 @@ export function AdminClient({
     setFormCategory(menu.category);
     setFormDescription(menu.description);
     setFormPrice(String(menu.price));
+    setFormSortOrder(String(menu.sort_order ?? 10));
     setFormImageUrl(menu.image_url);
     setFormPopular(menu.is_popular);
     setFormAvailable(menu.is_available);
+    setMenuModalOpen(true);
+  };
+
+  const openDuplicateModal = (menu: MenuItem) => {
+    setEditingMenu(null);
+    setFormName(`${menu.name} (Varian)`);
+    setFormCategory(menu.category);
+    setFormDescription(menu.description);
+    setFormPrice(String(menu.price));
+    setFormSortOrder(String((menu.sort_order ?? 10) + 1));
+    setFormImageUrl(menu.image_url);
+    setFormPopular(false);
+    setFormAvailable(true);
     setMenuModalOpen(true);
   };
 
@@ -252,16 +374,9 @@ export function AdminClient({
     if (!file) return;
     setUploadingImage(true);
     try {
-      const fd = new FormData();
-      fd.append('file', file);
-      fd.append('folder', 'menus');
-
-      const res = await fetch('/api/upload', { method: 'POST', body: fd });
-      const data = (await res.json()) as { url?: string; error?: string };
-      if (!res.ok || !data.url) {
-        throw new Error(data.error ?? 'Gagal mengunggah gambar.');
-      }
-      setFormImageUrl(data.url);
+      const url = await uploadFileToStorage(file, 'menus');
+      setFormImageUrl(url);
+      cwSound.play('cart');
       showToast('Gambar berhasil diunggah ke Supabase Storage Singapore!', 'success');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Upload gagal.', 'error');
@@ -286,6 +401,7 @@ export function AdminClient({
         category: formCategory,
         description: formDescription.trim(),
         price: Math.round(numericPrice),
+        sort_order: Math.round(Number(formSortOrder) || 10),
         image_url: formImageUrl.trim(),
         is_popular: formPopular,
         is_available: formAvailable,
@@ -304,8 +420,11 @@ export function AdminClient({
 
         menuCacheRef.current.clear();
         setMenus((prev) =>
-          prev.map((m) => (m.id === editingMenu.id ? data.item! : m))
+          prev
+            .map((m) => (m.id === editingMenu.id ? data.item! : m))
+            .sort((a, b) => a.sort_order - b.sort_order || a.id - b.id)
         );
+        cwSound.play('success');
         showToast(`Menu "${data.item.name}" berhasil diperbarui!`, 'success');
       } else {
         const res = await fetch('/api/menus', {
@@ -319,64 +438,258 @@ export function AdminClient({
         }
 
         menuCacheRef.current.clear();
-        setMenus((prev) => [...prev, data.item!]);
+        setMenus((prev) =>
+          [...prev, data.item!].sort(
+            (a, b) => a.sort_order - b.sort_order || a.id - b.id
+          )
+        );
+        cwSound.play('success');
         showToast(`Menu baru "${data.item.name}" ditambahkan!`, 'success');
       }
 
       setMenuModalOpen(false);
     } catch (err) {
+      cwSound.play('error');
       showToast(err instanceof Error ? err.message : 'Gagal menyimpan menu.', 'error');
     } finally {
       setSavingMenu(false);
     }
   };
 
-  const handleToggleAvailability = async (menu: MenuItem) => {
-    const nextVal = !menu.is_available;
+  const handleQuickMenuPatch = async (
+    menu: MenuItem,
+    patch: Partial<MenuItem>,
+    label: string
+  ) => {
     setMenus((prev) =>
-      prev.map((m) => (m.id === menu.id ? { ...m, is_available: nextVal } : m))
+      prev
+        .map((m) => (m.id === menu.id ? { ...m, ...patch } : m))
+        .sort((a, b) => a.sort_order - b.sort_order || a.id - b.id)
     );
     try {
       const res = await fetch(`/api/menus/${menu.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ is_available: nextVal }),
+        body: JSON.stringify(patch),
       });
-      const data = (await res.json()) as { error?: string };
-      if (!res.ok) throw new Error(data.error ?? 'Gagal mengubah status menu.');
+      if (!res.ok) throw new Error('Gagal memperbarui menu.');
       menuCacheRef.current.clear();
-      showToast(
-        `${menu.name} sekarang ${nextVal ? 'Tersedia' : 'Habis'}.`,
-        'info'
-      );
+      cwSound.play('click');
+      showToast(label, 'info');
     } catch (err) {
-      setMenus((prev) =>
-        prev.map((m) =>
-          m.id === menu.id ? { ...m, is_available: menu.is_available } : m
-        )
-      );
+      setMenus((prev) => prev.map((m) => (m.id === menu.id ? menu : m)));
       showToast(err instanceof Error ? err.message : 'Gagal update.', 'error');
     }
   };
 
   const handleDeleteMenu = async () => {
-    if (!deleteTarget) return;
+    if (!deleteMenuTarget) return;
     setDeletingMenu(true);
     try {
-      const res = await fetch(`/api/menus/${deleteTarget.id}`, {
+      const res = await fetch(`/api/menus/${deleteMenuTarget.id}`, {
         method: 'DELETE',
       });
       const data = (await res.json()) as { error?: string };
       if (!res.ok) throw new Error(data.error ?? 'Gagal menghapus menu.');
 
       menuCacheRef.current.clear();
-      setMenus((prev) => prev.filter((m) => m.id !== deleteTarget.id));
-      showToast(`Menu "${deleteTarget.name}" telah dihapus.`, 'info');
-      setDeleteTarget(null);
+      setMenus((prev) => prev.filter((m) => m.id !== deleteMenuTarget.id));
+      cwSound.play('click');
+      showToast(`Menu "${deleteMenuTarget.name}" telah dihapus.`, 'info');
+      setDeleteMenuTarget(null);
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Gagal menghapus.', 'error');
     } finally {
       setDeletingMenu(false);
+    }
+  };
+
+  // --- LANDING PAGE CMS HANDLERS ---
+  const handleUploadCmsImage = async (
+    slot: 'hero_image_url' | 'hero_spotlight_url' | 'story_image_url' | `gallery-${number}`,
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingCmsSlot(slot);
+    try {
+      const url = await uploadFileToStorage(file, 'landing');
+      if (slot.startsWith('gallery-')) {
+        const idx = Number(slot.split('-')[1]);
+        setCms((prev) => ({
+          ...prev,
+          gallery: prev.gallery.map((g, i) => (i === idx ? { ...g, src: url } : g)),
+        }));
+      } else {
+        setCms((prev) => ({ ...prev, [slot]: url }));
+      }
+      cwSound.play('cart');
+      showToast('Gambar berhasil diunggah! Jangan lupa klik Simpan Landing Page.', 'success');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Upload gagal.', 'error');
+    } finally {
+      setUploadingCmsSlot(null);
+      e.target.value = '';
+    }
+  };
+
+  const handleSaveCms = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingCms(true);
+    try {
+      const res = await fetch('/api/settings', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ landing_config: cms }),
+      });
+      const data = (await res.json()) as { settings?: StoreSettings; error?: string };
+      if (!res.ok || !data.settings) {
+        throw new Error(data.error ?? 'Gagal menyimpan Landing Page.');
+      }
+      setSettings(data.settings);
+      cwSound.play('success');
+      showToast('Tampilan Landing Page resmi diperbarui!', 'success');
+    } catch (err) {
+      cwSound.play('error');
+      showToast(err instanceof Error ? err.message : 'Gagal simpan.', 'error');
+    } finally {
+      setSavingCms(false);
+    }
+  };
+
+  // --- STAFF & ADMIN USERS HANDLERS ---
+  const openCreateUserModal = () => {
+    setEditingUser(null);
+    setUserFormName('');
+    setUserFormEmail('');
+    setUserFormPassword('');
+    setUserFormRole('kasir');
+    setUserModalOpen(true);
+  };
+
+  const openEditUserModal = (u: StaffUserItem) => {
+    setEditingUser(u);
+    setUserFormName(u.name);
+    setUserFormEmail(u.email);
+    setUserFormPassword('');
+    setUserFormRole(u.role);
+    setUserModalOpen(true);
+  };
+
+  const handleSaveUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingUser(true);
+    try {
+      if (editingUser) {
+        const res = await fetch('/api/admin/users', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            id: editingUser.id,
+            name: userFormName.trim(),
+            email: userFormEmail.trim(),
+            role: userFormRole,
+            ...(userFormPassword ? { password: userFormPassword } : {}),
+          }),
+        });
+        const data = (await res.json()) as { user?: StaffUserItem; error?: string };
+        if (!res.ok || !data.user) {
+          throw new Error(data.error ?? 'Gagal update akun.');
+        }
+        setStaffUsers((prev) =>
+          prev.map((u) => (u.id === editingUser.id ? data.user! : u))
+        );
+        cwSound.play('success');
+        showToast(`Akun ${data.user.email} berhasil diperbarui.`, 'success');
+      } else {
+        const res = await fetch('/api/admin/users', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: userFormName.trim(),
+            email: userFormEmail.trim(),
+            password: userFormPassword,
+            role: userFormRole,
+          }),
+        });
+        const data = (await res.json()) as { user?: StaffUserItem; error?: string };
+        if (!res.ok || !data.user) {
+          throw new Error(data.error ?? 'Gagal menambah akun.');
+        }
+        setStaffUsers((prev) => [data.user!, ...prev]);
+        cwSound.play('success');
+        showToast(`Akun ${data.user.email} berhasil dibuat!`, 'success');
+      }
+      setUserModalOpen(false);
+    } catch (err) {
+      cwSound.play('error');
+      showToast(err instanceof Error ? err.message : 'Gagal menyimpan akun.', 'error');
+    } finally {
+      setSavingUser(false);
+    }
+  };
+
+  const handleToggleUserBan = async (u: StaffUserItem) => {
+    try {
+      const res = await fetch('/api/admin/users', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: u.id, is_banned: !u.is_banned }),
+      });
+      const data = (await res.json()) as { user?: StaffUserItem; error?: string };
+      if (!res.ok || !data.user) {
+        throw new Error(data.error ?? 'Gagal ubah status akses.');
+      }
+      setStaffUsers((prev) => prev.map((x) => (x.id === u.id ? data.user! : x)));
+      cwSound.play('click');
+      showToast(
+        `${u.email} ${data.user.is_banned ? 'dinonaktifkan' : 'diaktifkan kembali'}.`,
+        'info'
+      );
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal update.', 'error');
+    }
+  };
+
+  const handleDeleteUser = async () => {
+    if (!deleteUserTarget) return;
+    setDeletingUser(true);
+    try {
+      const res = await fetch('/api/admin/users', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: deleteUserTarget.id }),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) throw new Error(data.error ?? 'Gagal menghapus akun.');
+      setStaffUsers((prev) => prev.filter((u) => u.id !== deleteUserTarget.id));
+      cwSound.play('click');
+      showToast(`Akun ${deleteUserTarget.email} dihapus.`, 'info');
+      setDeleteUserTarget(null);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal menghapus.', 'error');
+    } finally {
+      setDeletingUser(false);
+    }
+  };
+
+  // --- ORDERS & EXPORT ---
+  const handleDeleteOrder = async () => {
+    if (!deleteOrderTarget) return;
+    setDeletingOrder(true);
+    try {
+      const res = await fetch(`/api/orders/${deleteOrderTarget.id}`, {
+        method: 'DELETE',
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) throw new Error(data.error ?? 'Gagal menghapus transaksi.');
+      setOrders((prev) => prev.filter((o) => o.id !== deleteOrderTarget.id));
+      showToast(`Transaksi ${deleteOrderTarget.order_code} dihapus.`, 'info');
+      setDeleteOrderTarget(null);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal hapus.', 'error');
+    } finally {
+      setDeletingOrder(false);
     }
   };
 
@@ -391,10 +704,10 @@ export function AdminClient({
       'Pelanggan',
       'Tipe',
       'Meja',
+      'Subtotal',
+      'Diskon',
       'Total (IDR)',
       'Metode Bayar',
-      'Tunai Diterima',
-      'Kembalian',
       'Status',
       'Kasir',
     ];
@@ -404,10 +717,10 @@ export function AdminClient({
       `"${(o.customer_name || '').replace(/"/g, '""')}"`,
       o.order_type,
       `"${(o.table_number || '-').replace(/"/g, '""')}"`,
+      String(o.subtotal),
+      String(o.discount_amount ?? 0),
       String(o.total_amount),
       o.payment_method,
-      String(o.cash_received),
-      String(o.change_amount),
       o.status,
       `"${(o.cashier_name || '-').replace(/"/g, '""')}"`,
     ]);
@@ -422,19 +735,86 @@ export function AdminClient({
     showToast('Laporan CSV berhasil diunduh.', 'success');
   };
 
+  // --- PROMOS HANDLERS ---
+  const handleCreatePromo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingPromo(true);
+    try {
+      const res = await fetch('/api/promos', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          code: promoCodeInput,
+          description: promoDescInput,
+          discount_type: promoTypeInput,
+          discount_value: Number(promoValueInput),
+          min_order: Number(promoMinInput),
+        }),
+      });
+      const data = (await res.json()) as { item?: PromoItem; error?: string };
+      if (!res.ok || !data.item) throw new Error(data.error ?? 'Gagal buat promo.');
+      setPromos((prev) => [data.item!, ...prev]);
+      setPromoCodeInput('');
+      setPromoDescInput('');
+      cwSound.play('success');
+      showToast(`Kode promo ${data.item.code} berhasil dibuat!`, 'success');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal membuat promo.', 'error');
+    } finally {
+      setSavingPromo(false);
+    }
+  };
+
+  const handleTogglePromo = async (promo: PromoItem) => {
+    const next = !promo.is_active;
+    setPromos((prev) =>
+      prev.map((p) => (p.id === promo.id ? { ...p, is_active: next } : p))
+    );
+    try {
+      const res = await fetch('/api/promos', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: promo.id, is_active: next }),
+      });
+      if (!res.ok) throw new Error('Gagal ubah status promo.');
+    } catch {
+      setPromos((prev) =>
+        prev.map((p) => (p.id === promo.id ? { ...p, is_active: promo.is_active } : p))
+      );
+    }
+  };
+
+  const handleDeletePromo = async (id: number) => {
+    try {
+      const res = await fetch(`/api/promos?id=${id}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error('Gagal hapus promo.');
+      setPromos((prev) => prev.filter((p) => p.id !== id));
+      showToast('Promo dihapus.', 'info');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal hapus.', 'error');
+    }
+  };
+
+  // --- INBOX & STORE SETTINGS HANDLERS ---
+  const handleDeleteMessage = async (id: number) => {
+    try {
+      const res = await fetch(`/api/contact?id=${id}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error('Gagal menghapus pesan.');
+      setMessages((prev) => prev.filter((m) => m.id !== id));
+      showToast('Pesan dihapus dari kotak masuk.', 'info');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal hapus pesan.', 'error');
+    }
+  };
+
   const handleUploadQris = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setUploadingQris(true);
     try {
-      const fd = new FormData();
-      fd.append('file', file);
-      fd.append('folder', 'qris');
-      const res = await fetch('/api/upload', { method: 'POST', body: fd });
-      const data = (await res.json()) as { url?: string; error?: string };
-      if (!res.ok || !data.url) throw new Error(data.error ?? 'Upload QRIS gagal.');
-      setSettings((s) => ({ ...s, qris_image_url: data.url! }));
-      showToast('Gambar QRIS diunggah! Klik Simpan Pengaturan untuk menerapkannya.', 'success');
+      const url = await uploadFileToStorage(file, 'qris');
+      setSettings((s) => ({ ...s, qris_image_url: url }));
+      showToast('Gambar QRIS diunggah! Klik Simpan Pengaturan Toko.', 'success');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Upload QRIS gagal.', 'error');
     } finally {
@@ -467,6 +847,7 @@ export function AdminClient({
         throw new Error(data.error ?? 'Gagal menyimpan pengaturan.');
       }
       setSettings(data.settings);
+      cwSound.play('success');
       showToast('Pengaturan toko CW Coffee berhasil disimpan!', 'success');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Gagal simpan.', 'error');
@@ -487,13 +868,16 @@ export function AdminClient({
       const { error } = await supabase.auth.updateUser({ password: newPassword });
       if (error) throw new Error(error.message);
       setNewPassword('');
-      showToast('Password Admin berhasil diperbarui!', 'success');
+      cwSound.play('success');
+      showToast('Password akun Anda berhasil diperbarui!', 'success');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Gagal ubah password.', 'error');
     } finally {
       setSavingPassword(false);
     }
   };
+
+  const activeOpenShift = shifts.find((s) => s.status === 'OPEN') ?? null;
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F4F7FA] text-[#0B2154]">
@@ -504,7 +888,8 @@ export function AdminClient({
               <BrandLogo light compact />
             </Link>
             <span className="hidden md:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#07163A] border border-[#D99B16]/40 text-xs font-semibold text-[#F3C969]">
-              Dashboard Admin • {adminEmail}
+              <Shield className="w-3.5 h-3.5" />
+              {isSuperAdmin ? 'Super Admin' : 'Admin'} • {adminEmail}
             </span>
           </div>
 
@@ -537,13 +922,14 @@ export function AdminClient({
       </header>
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+        {/* Compact 3-Column Metrics Grid */}
         <section className="grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-5">
           <div className="col-span-2 md:col-span-1 bg-white rounded-2xl border border-[#DCE4EE] p-4 sm:p-5 shadow-xs">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-[#52627A]">
                 Omzet Hari Ini (24 Jam)
               </span>
-              <div className="w-9 h-9 rounded-xl bg-[#0B2154]/8 text-[#0B2154] flex items-center justify-center">
+              <div className="w-9 h-9 rounded-xl bg-[#0B2154]/8 flex items-center justify-center">
                 <TrendingUp className="w-4 h-4 text-[#D99B16]" />
               </div>
             </div>
@@ -551,7 +937,9 @@ export function AdminClient({
               {formatRupiah(summary.todayRevenue)}
             </p>
             <p className="text-[11px] text-[#52627A] mt-1">
-              Zona waktu Asia/Jakarta • Terhitung real-time
+              {activeOpenShift
+                ? `Shift Aktif: ${activeOpenShift.shift_label}`
+                : 'Belum ada shift kasir dibuka'}
             </p>
           </div>
 
@@ -560,7 +948,7 @@ export function AdminClient({
               <span className="text-xs font-semibold text-[#52627A]">
                 Transaksi Hari Ini
               </span>
-              <div className="w-9 h-9 rounded-xl bg-[#0B2154]/8 text-[#0B2154] flex items-center justify-center">
+              <div className="w-9 h-9 rounded-xl bg-[#0B2154]/8 flex items-center justify-center">
                 <ShoppingBag className="w-4 h-4 text-[#D99B16]" />
               </div>
             </div>
@@ -575,33 +963,43 @@ export function AdminClient({
           <div className="bg-white rounded-2xl border border-[#DCE4EE] p-4 sm:p-5 shadow-xs">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-[#52627A]">
-                Katalog Menu
+                Katalog & Pesan Masuk
               </span>
-              <div className="w-9 h-9 rounded-xl bg-[#0B2154]/8 text-[#0B2154] flex items-center justify-center">
+              <div className="w-9 h-9 rounded-xl bg-[#0B2154]/8 flex items-center justify-center">
                 <Coffee className="w-4 h-4 text-[#D99B16]" />
               </div>
             </div>
             <p className="font-mono text-xl sm:text-2xl font-bold text-[#0B2154] mt-2">
-              {menus.length} Item
+              {menus.length} Menu
             </p>
             <p className="text-[11px] text-emerald-700 font-semibold mt-1 flex items-center gap-1">
               <Clock className="w-3 h-3" />
-              {settings.is_open_24h ? 'Status: Buka 24 Jam' : 'Mode Terjadwal'}
+              {messages.length} pesan/reservasi • Open 24h
             </p>
           </div>
         </section>
 
-        <div className="flex flex-wrap items-center gap-2 bg-white p-2.5 rounded-2xl border border-[#DCE4EE] shadow-xs">
+        {/* Full Control Navigation Tabs */}
+        <div className="flex items-center gap-2 overflow-x-auto bg-white p-2.5 rounded-2xl border border-[#DCE4EE] shadow-xs no-scrollbar">
           {[
-            { id: 'menus' as const, label: 'Kelola Menu (Harga & Gambar)', icon: Coffee },
-            { id: 'orders' as const, label: 'Laporan Transaksi 24 Jam', icon: ShoppingBag },
-            { id: 'settings' as const, label: 'Pengaturan Toko & Akun', icon: Settings },
+            { id: 'menus' as const, label: 'Kelola Menu', icon: Coffee },
+            { id: 'landing' as const, label: 'Editor Landing Page', icon: LayoutTemplate },
+            { id: 'users' as const, label: 'Login & Akun Admin', icon: Users },
+            { id: 'orders' as const, label: 'Transaksi & Shift 24J', icon: ShoppingBag },
+            { id: 'promos' as const, label: 'Promo & Voucher', icon: Tag },
+            { id: 'inbox' as const, label: 'Inbox & Pengaturan', icon: Inbox },
           ].map((tab) => (
             <button
               key={tab.id}
               type="button"
-              onClick={() => setActiveTab(tab.id)}
-              className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+              onClick={() => {
+                cwSound.play('click');
+                setActiveTab(tab.id);
+                if (tab.id === 'users' && staffUsers.length === 0) {
+                  void fetchStaffUsers();
+                }
+              }}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-all cursor-pointer ${
                 activeTab === tab.id
                   ? 'bg-[#0B2154] text-white shadow-xs'
                   : 'text-[#52627A] hover:bg-[#F4F7FA] hover:text-[#0B2154]'
@@ -614,6 +1012,7 @@ export function AdminClient({
         </div>
 
         <AnimatePresence mode="wait">
+          {/* TAB 1: MANAJEMEN MENU */}
           {activeTab === 'menus' && (
             <motion.section
               key="admin-menus"
@@ -632,7 +1031,7 @@ export function AdminClient({
                       value={menuSearch}
                       onChange={(e) => setMenuSearch(e.target.value)}
                       placeholder="Cari menu..."
-                      className="w-full pl-10 pr-4 py-2 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-sm focus:outline-none focus:ring-2 focus:ring-[#D99B16]"
+                      className="w-full pl-10 pr-4 py-2 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-sm"
                     />
                   </div>
                   <select
@@ -677,6 +1076,7 @@ export function AdminClient({
                 <table className="w-full text-left border-collapse text-xs sm:text-sm">
                   <thead>
                     <tr className="border-b border-[#DCE4EE] text-[#52627A] text-[11px] uppercase tracking-wider">
+                      <th className="py-3 px-2 sm:px-3">Urut</th>
                       <th className="py-3 px-2 sm:px-3">Menu</th>
                       <th className="py-3 px-2 sm:px-3">Kategori</th>
                       <th className="py-3 px-2 sm:px-3">Harga</th>
@@ -690,6 +1090,38 @@ export function AdminClient({
                         key={menu.id}
                         className="hover:bg-[#F4F7FA] transition-colors"
                       >
+                        <td className="py-3 px-2">
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleQuickMenuPatch(
+                                  menu,
+                                  { sort_order: Math.max(0, menu.sort_order - 1) },
+                                  `Urutan ${menu.name} dinaikkan`
+                                )
+                              }
+                              className="p-1 rounded bg-[#F4F7FA] hover:bg-slate-200 cursor-pointer"
+                              title="Naikkan urutan"
+                            >
+                              <ArrowUp className="w-3 h-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleQuickMenuPatch(
+                                  menu,
+                                  { sort_order: menu.sort_order + 1 },
+                                  `Urutan ${menu.name} diturunkan`
+                                )
+                              }
+                              className="p-1 rounded bg-[#F4F7FA] hover:bg-slate-200 cursor-pointer"
+                              title="Turunkan urutan"
+                            >
+                              <ArrowDown className="w-3 h-3" />
+                            </button>
+                          </div>
+                        </td>
                         <td className="py-3 px-2 sm:px-3">
                           <div className="flex items-center gap-3">
                             <img
@@ -701,13 +1133,27 @@ export function AdminClient({
                               <p className="font-semibold text-[#0B2154] leading-snug">
                                 {menu.name}
                               </p>
-                              <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
-                                {menu.is_popular && (
-                                  <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">
-                                    Popular Pick
-                                  </span>
-                                )}
-                              </div>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleQuickMenuPatch(
+                                    menu,
+                                    { is_popular: !menu.is_popular },
+                                    `${menu.name} ${
+                                      !menu.is_popular
+                                        ? 'ditampilkan di Popular Picks'
+                                        : 'dikeluarkan dari Popular Picks'
+                                    }`
+                                  )
+                                }
+                                className={`mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold cursor-pointer ${
+                                  menu.is_popular
+                                    ? 'bg-amber-100 text-amber-800'
+                                    : 'bg-slate-100 text-[#52627A]'
+                                }`}
+                              >
+                                {menu.is_popular ? '★ Popular Pick' : 'Set Popular'}
+                              </button>
                             </div>
                           </div>
                         </td>
@@ -720,7 +1166,15 @@ export function AdminClient({
                         <td className="py-3 px-2 sm:px-3">
                           <button
                             type="button"
-                            onClick={() => handleToggleAvailability(menu)}
+                            onClick={() =>
+                              handleQuickMenuPatch(
+                                menu,
+                                { is_available: !menu.is_available },
+                                `${menu.name} sekarang ${
+                                  !menu.is_available ? 'Tersedia' : 'Habis'
+                                }`
+                              )
+                            }
                             className={`px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer transition-colors ${
                               menu.is_available
                                 ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
@@ -734,6 +1188,14 @@ export function AdminClient({
                           <div className="flex items-center justify-end gap-1.5">
                             <button
                               type="button"
+                              onClick={() => openDuplicateModal(menu)}
+                              className="p-1.5 rounded-lg bg-[#F4F7FA] hover:bg-slate-200 text-[#52627A] cursor-pointer"
+                              title="Duplikat menu"
+                            >
+                              <Copy className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
                               onClick={() => openEditModal(menu)}
                               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#F4F7FA] hover:bg-slate-200 text-[#0B2154] text-xs font-semibold cursor-pointer"
                             >
@@ -742,9 +1204,10 @@ export function AdminClient({
                             </button>
                             <button
                               type="button"
-                              onClick={() => setDeleteTarget(menu)}
+                              onClick={() => setDeleteMenuTarget(menu)}
                               className="p-1.5 rounded-lg text-red-700 hover:bg-red-50 cursor-pointer"
                               aria-label={`Hapus ${menu.name}`}
+                              title="Kurangi / Hapus menu"
                             >
                               <Trash2 className="w-4 h-4" />
                             </button>
@@ -758,82 +1221,403 @@ export function AdminClient({
             </motion.section>
           )}
 
-          {activeTab === 'orders' && (
-            <motion.section
-              key="admin-orders"
+          {/* TAB 2: EDITOR LANDING PAGE (CMS) */}
+          {activeTab === 'landing' && (
+            <motion.form
+              key="admin-landing"
+              onSubmit={handleSaveCms}
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: 0.2 }}
-              className="bg-white rounded-3xl border border-[#DCE4EE] p-4 sm:p-6 shadow-xs space-y-5"
+              className="bg-white rounded-3xl border border-[#DCE4EE] p-5 sm:p-7 shadow-xs space-y-6"
             >
-              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="relative min-w-[200px] flex-1 sm:flex-none">
-                    <Search className="w-4 h-4 text-[#52627A] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="search"
-                      value={orderSearch}
-                      onChange={(e) => setOrderSearch(e.target.value)}
-                      placeholder="Kode CW-... / pelanggan"
-                      className="w-full pl-10 pr-4 py-2 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-xs sm:text-sm"
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#DCE4EE] pb-4">
+                <div>
+                  <h2 className="font-display text-xl font-bold">
+                    Editor Landing Page CW Coffee
+                  </h2>
+                  <p className="text-xs text-[#52627A] mt-0.5">
+                    Ubah teks Hero, Promo, Foto Outlet, serta tampil/sembunyikan section landing page secara real-time.
+                  </p>
+                </div>
+                <button
+                  type="submit"
+                  disabled={savingCms}
+                  className="px-5 py-2.5 rounded-xl bg-[#D99B16] hover:bg-[#B8820E] disabled:opacity-60 text-[#07163A] text-sm font-bold cursor-pointer shadow-sm"
+                >
+                  {savingCms ? 'Menyimpan...' : 'Simpan Landing Page'}
+                </button>
+              </div>
+
+              {/* Section Visibility Toggles */}
+              <div className="p-4 rounded-2xl bg-[#F4F7FA] border border-[#DCE4EE] space-y-2">
+                <p className="text-xs font-bold text-[#0B2154] uppercase tracking-wider">
+                  Visibilitas Section Landing Page
+                </p>
+                <div className="flex flex-wrap gap-4 pt-1 text-xs font-semibold">
+                  {[
+                    { key: 'show_popular' as const, label: 'Tampilkan Popular Picks' },
+                    { key: 'show_tracker' as const, label: 'Tampilkan Lacak Order' },
+                    { key: 'show_story' as const, label: 'Tampilkan Tunjangan Produktif' },
+                    { key: 'show_gallery' as const, label: 'Tampilkan Galeri Outlet' },
+                    { key: 'show_contact' as const, label: 'Tampilkan Contact & Reservasi' },
+                  ].map((item) => (
+                    <label
+                      key={item.key}
+                      className="inline-flex items-center gap-2 cursor-pointer"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={cms[item.key]}
+                        onChange={(e) =>
+                          setCms((prev) => ({ ...prev, [item.key]: e.target.checked }))
+                        }
+                        className="w-4 h-4 accent-[#0B2154]"
+                      />
+                      <span>{item.label}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              {/* Hero Section CMS */}
+              <div className="grid lg:grid-cols-12 gap-5 border-b border-[#DCE4EE] pb-6">
+                <div className="lg:col-span-7 space-y-3">
+                  <h3 className="font-semibold text-sm text-[#0B2154]">
+                    1. Bagian Hero Utama
+                  </h3>
+                  <div className="grid sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-[#52627A] mb-1">
+                        Judul Baris 1
+                      </label>
+                      <input
+                        type="text"
+                        value={cms.hero_title}
+                        onChange={(e) =>
+                          setCms({ ...cms, hero_title: e.target.value })
+                        }
+                        className="w-full px-3.5 py-2 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#52627A] mb-1">
+                        Judul Sorotan Emas
+                      </label>
+                      <input
+                        type="text"
+                        value={cms.hero_highlight}
+                        onChange={(e) =>
+                          setCms({ ...cms, hero_highlight: e.target.value })
+                        }
+                        className="w-full px-3.5 py-2 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-sm"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-[#52627A] mb-1">
+                        Badge Tagline
+                      </label>
+                      <input
+                        type="text"
+                        value={cms.hero_badge}
+                        onChange={(e) =>
+                          setCms({ ...cms, hero_badge: e.target.value })
+                        }
+                        className="w-full px-3.5 py-2 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#52627A] mb-1">
+                        Teks Tombol Utama
+                      </label>
+                      <input
+                        type="text"
+                        value={cms.hero_cta_text}
+                        onChange={(e) =>
+                          setCms({ ...cms, hero_cta_text: e.target.value })
+                        }
+                        className="w-full px-3.5 py-2 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-sm"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#52627A] mb-1">
+                      Deskripsi Hero
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={cms.hero_subtitle}
+                      onChange={(e) =>
+                        setCms({ ...cms, hero_subtitle: e.target.value })
+                      }
+                      className="w-full px-3.5 py-2 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-sm"
                     />
                   </div>
-                  <select
-                    value={orderStatus}
-                    onChange={(e) => {
-                      setOrderStatus(e.target.value);
-                      setOrdersPage(1);
-                    }}
-                    className="px-3 py-2 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-xs sm:text-sm font-semibold"
-                  >
-                    <option value="ALL">Semua Status</option>
-                    <option value="PAID">Lunas (PAID)</option>
-                    <option value="PENDING">Menunggu Bayar</option>
-                    <option value="CANCELLED">Dibatalkan</option>
-                  </select>
-                  <select
-                    value={orderMethod}
-                    onChange={(e) => {
-                      setOrderMethod(e.target.value);
-                      setOrdersPage(1);
-                    }}
-                    className="px-3 py-2 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-xs sm:text-sm font-semibold"
-                  >
-                    <option value="ALL">Semua Metode</option>
-                    <option value="TUNAI">Tunai</option>
-                    <option value="QRIS">QRIS</option>
-                    <option value="TRANSFER">Transfer</option>
-                  </select>
-                  <input
-                    type="date"
-                    value={orderDate}
-                    onChange={(e) => {
-                      setOrderDate(e.target.value);
-                      setOrdersPage(1);
-                    }}
-                    className="px-3 py-2 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-xs sm:text-sm"
-                  />
                 </div>
 
+                <div className="lg:col-span-5 space-y-3">
+                  <h3 className="font-semibold text-sm text-[#0B2154]">
+                    Gambar Hero & Spotlight
+                  </h3>
+                  <div className="p-3 rounded-2xl bg-[#F4F7FA] border border-[#DCE4EE] flex items-center gap-3">
+                    <img
+                      src={cms.hero_image_url}
+                      alt="Hero Banner"
+                      className="w-20 h-14 rounded-lg object-cover border border-[#DCE4EE]"
+                    />
+                    <div className="flex-1 space-y-1.5">
+                      <p className="text-xs font-semibold">Backdrop Hero</p>
+                      <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0B2154] text-white text-[11px] font-semibold cursor-pointer">
+                        <Upload className="w-3 h-3" />
+                        <span>
+                          {uploadingCmsSlot === 'hero_image_url'
+                            ? 'Mengunggah...'
+                            : 'Ganti Backdrop'}
+                        </span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) =>
+                            handleUploadCmsImage('hero_image_url', e)
+                          }
+                        />
+                      </label>
+                    </div>
+                  </div>
+
+                  <div className="p-3 rounded-2xl bg-[#F4F7FA] border border-[#DCE4EE] flex items-center gap-3">
+                    <img
+                      src={cms.hero_spotlight_url}
+                      alt="Hero Spotlight"
+                      className="w-20 h-14 rounded-lg object-cover border border-[#DCE4EE]"
+                    />
+                    <div className="flex-1 space-y-1.5">
+                      <p className="text-xs font-semibold">Kartu Spotlight Kanan</p>
+                      <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0B2154] text-white text-[11px] font-semibold cursor-pointer">
+                        <Upload className="w-3 h-3" />
+                        <span>
+                          {uploadingCmsSlot === 'hero_spotlight_url'
+                            ? 'Mengunggah...'
+                            : 'Ganti Spotlight'}
+                        </span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) =>
+                            handleUploadCmsImage('hero_spotlight_url', e)
+                          }
+                        />
+                      </label>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Story / Promo Section CMS */}
+              <div className="grid lg:grid-cols-12 gap-5 border-b border-[#DCE4EE] pb-6">
+                <div className="lg:col-span-7 space-y-3">
+                  <h3 className="font-semibold text-sm text-[#0B2154]">
+                    2. Section Cerita & Promo Utama
+                  </h3>
+                  <input
+                    type="text"
+                    value={cms.story_badge}
+                    onChange={(e) => setCms({ ...cms, story_badge: e.target.value })}
+                    placeholder="Label badge promo"
+                    className="w-full px-3.5 py-2 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-sm"
+                  />
+                  <input
+                    type="text"
+                    value={cms.story_title}
+                    onChange={(e) => setCms({ ...cms, story_title: e.target.value })}
+                    placeholder="Judul cerita/promo"
+                    className="w-full px-3.5 py-2 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-sm font-semibold"
+                  />
+                  <textarea
+                    rows={3}
+                    value={cms.story_body}
+                    onChange={(e) => setCms({ ...cms, story_body: e.target.value })}
+                    className="w-full px-3.5 py-2 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-sm"
+                  />
+                </div>
+                <div className="lg:col-span-5 space-y-2">
+                  <h3 className="font-semibold text-sm text-[#0B2154]">
+                    Poster / Foto Promo Story
+                  </h3>
+                  <div className="p-3 rounded-2xl bg-[#F4F7FA] border border-[#DCE4EE] flex items-center gap-3">
+                    <img
+                      src={cms.story_image_url}
+                      alt="Story Image"
+                      className="w-20 h-24 rounded-lg object-cover border border-[#DCE4EE]"
+                    />
+                    <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#0B2154] text-white text-xs font-semibold cursor-pointer">
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>
+                        {uploadingCmsSlot === 'story_image_url'
+                          ? 'Mengunggah...'
+                          : 'Upload Poster Baru'}
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) =>
+                          handleUploadCmsImage('story_image_url', e)
+                        }
+                      />
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              {/* Gallery CMS */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-semibold text-sm text-[#0B2154]">
+                    3. Galeri Outlet & Signature
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCms((prev) => ({
+                        ...prev,
+                        gallery: [
+                          ...prev.gallery,
+                          {
+                            src: '/images/brand/cw-outlet-courtyard.jpg',
+                            title: 'Foto Baru CW Coffee',
+                            tag: 'CW Coffee 24H',
+                          },
+                        ],
+                      }))
+                    }
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#F4F7FA] border border-[#DCE4EE] text-xs font-semibold cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" /> Tambah Foto Galeri
+                  </button>
+                </div>
+
+                <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  {cms.gallery.map((g, idx) => (
+                    <div
+                      key={idx}
+                      className="p-3 rounded-2xl bg-[#F4F7FA] border border-[#DCE4EE] space-y-2"
+                    >
+                      <div className="relative aspect-[4/3] rounded-xl overflow-hidden bg-slate-200">
+                        <img
+                          src={g.src}
+                          alt={g.title}
+                          className="w-full h-full object-cover"
+                        />
+                        {cms.gallery.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setCms((prev) => ({
+                                ...prev,
+                                gallery: prev.gallery.filter((_, i) => i !== idx),
+                              }))
+                            }
+                            className="absolute top-1.5 right-1.5 p-1 rounded-lg bg-red-700 text-white cursor-pointer"
+                            title="Hapus foto ini"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        )}
+                      </div>
+                      <input
+                        type="text"
+                        value={g.title}
+                        onChange={(e) =>
+                          setCms((prev) => ({
+                            ...prev,
+                            gallery: prev.gallery.map((item, i) =>
+                              i === idx ? { ...item, title: e.target.value } : item
+                            ),
+                          }))
+                        }
+                        className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-[#DCE4EE] text-xs font-semibold"
+                        placeholder="Judul foto"
+                      />
+                      <input
+                        type="text"
+                        value={g.tag}
+                        onChange={(e) =>
+                          setCms((prev) => ({
+                            ...prev,
+                            gallery: prev.gallery.map((item, i) =>
+                              i === idx ? { ...item, tag: e.target.value } : item
+                            ),
+                          }))
+                        }
+                        className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-[#DCE4EE] text-xs"
+                        placeholder="Tag label"
+                      />
+                      <label className="w-full inline-flex items-center justify-center gap-1.5 py-1.5 rounded-lg bg-[#0B2154] text-white text-[11px] font-semibold cursor-pointer">
+                        <Upload className="w-3 h-3" />
+                        <span>
+                          {uploadingCmsSlot === `gallery-${idx}`
+                            ? 'Mengunggah...'
+                            : 'Ganti Foto'}
+                        </span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) =>
+                            handleUploadCmsImage(`gallery-${idx}`, e)
+                          }
+                        />
+                      </label>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </motion.form>
+          )}
+
+          {/* TAB 3: LOGIN & AKUN ADMIN / KASIR */}
+          {activeTab === 'users' && (
+            <motion.section
+              key="admin-users"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.2 }}
+              className="bg-white rounded-3xl border border-[#DCE4EE] p-5 sm:p-6 shadow-xs space-y-5"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-display text-xl font-bold">
+                    Manajemen Login & Hak Akses Admin / Kasir
+                  </h2>
+                  <p className="text-xs text-[#52627A] mt-0.5">
+                    Tambah akun kasir shift 24 jam, atur role (`Super Admin` / `Admin` / `Kasir`), reset password, atau nonaktifkan akses.
+                  </p>
+                </div>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => void fetchOrders()}
-                    className="p-2.5 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] hover:bg-slate-200 cursor-pointer"
-                    title="Refresh laporan"
+                    onClick={() => void fetchStaffUsers()}
+                    className="p-2.5 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] cursor-pointer"
+                    title="Refresh daftar akun"
                   >
                     <RefreshCw
-                      className={`w-4 h-4 ${loadingOrders ? 'animate-spin' : ''}`}
+                      className={`w-4 h-4 ${loadingUsers ? 'animate-spin' : ''}`}
                     />
                   </button>
                   <button
                     type="button"
-                    onClick={handleExportCsv}
-                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#0B2154] hover:bg-[#133275] text-white text-xs sm:text-sm font-semibold cursor-pointer"
+                    onClick={openCreateUserModal}
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#D99B16] hover:bg-[#B8820E] text-[#07163A] text-xs sm:text-sm font-bold cursor-pointer"
                   >
-                    <Download className="w-4 h-4" />
-                    <span>Export CSV</span>
+                    <Plus className="w-4 h-4" />
+                    <span>Tambah Akun Staf/Admin</span>
                   </button>
                 </div>
               </div>
@@ -842,72 +1626,103 @@ export function AdminClient({
                 <table className="w-full text-left border-collapse text-xs sm:text-sm">
                   <thead>
                     <tr className="border-b border-[#DCE4EE] text-[#52627A] text-[11px] uppercase tracking-wider">
-                      <th className="py-3 px-2 sm:px-3">Kode & Waktu</th>
-                      <th className="py-3 px-2 sm:px-3">Pelanggan</th>
-                      <th className="py-3 px-2 sm:px-3">Metode</th>
-                      <th className="py-3 px-2 sm:px-3">Total</th>
-                      <th className="py-3 px-2 sm:px-3">Status</th>
-                      <th className="py-3 px-2 sm:px-3 text-right">Struk</th>
+                      <th className="py-3 px-3">Nama & Email Login</th>
+                      <th className="py-3 px-3">Hak Akses (Role)</th>
+                      <th className="py-3 px-3">Login Terakhir</th>
+                      <th className="py-3 px-3">Status</th>
+                      <th className="py-3 px-3 text-right">Aksi</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#F4F7FA]">
-                    {orders.length === 0 ? (
+                    {staffUsers.length === 0 ? (
                       <tr>
-                        <td
-                          colSpan={6}
-                          className="py-10 text-center text-[#52627A]"
-                        >
-                          Belum ada transaksi yang sesuai filter.
+                        <td colSpan={5} className="py-10 text-center text-[#52627A]">
+                          {loadingUsers
+                            ? 'Memuat daftar akun dari Supabase Auth...'
+                            : 'Tidak ada data akun.'}
                         </td>
                       </tr>
                     ) : (
-                      orders.map((order) => (
-                        <tr key={order.id} className="hover:bg-[#F4F7FA]">
-                          <td className="py-3 px-2 sm:px-3">
-                            <p className="font-mono font-bold text-[#0B2154]">
-                              {order.order_code}
-                            </p>
-                            <p className="font-mono text-[11px] text-[#52627A]">
-                              {formatJakartaDateTime(
-                                order.paid_at ?? order.created_at
+                      staffUsers.map((u) => (
+                        <tr key={u.id} className="hover:bg-[#F4F7FA]">
+                          <td className="py-3 px-3">
+                            <p className="font-semibold text-[#0B2154]">
+                              {u.name}
+                              {u.id === currentUserId && (
+                                <span className="ml-2 px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 text-[10px]">
+                                  Anda
+                                </span>
                               )}
                             </p>
-                          </td>
-                          <td className="py-3 px-2 sm:px-3">
-                            <p className="font-semibold">{order.customer_name}</p>
-                            <p className="text-[11px] text-[#52627A]">
-                              {order.order_type}
-                              {order.table_number ? ` • ${order.table_number}` : ''}
+                            <p className="text-xs font-mono text-[#52627A]">
+                              {u.email}
                             </p>
                           </td>
-                          <td className="py-3 px-2 sm:px-3 font-semibold text-xs">
-                            {order.payment_method}
-                          </td>
-                          <td className="py-3 px-2 sm:px-3 font-mono font-bold whitespace-nowrap">
-                            {formatRupiah(order.total_amount)}
-                          </td>
-                          <td className="py-3 px-2 sm:px-3">
+                          <td className="py-3 px-3">
                             <span
-                              className={`px-2.5 py-1 rounded-full text-[11px] font-semibold ${
-                                order.status === 'PAID'
-                                  ? 'bg-emerald-100 text-emerald-800'
-                                  : order.status === 'PENDING'
+                              className={`px-2.5 py-1 rounded-full text-[11px] font-bold uppercase ${
+                                u.role === 'super_admin'
+                                  ? 'bg-[#0B2154] text-[#F3C969]'
+                                  : u.role === 'admin'
                                   ? 'bg-amber-100 text-amber-800'
-                                  : 'bg-red-100 text-red-700'
+                                  : 'bg-slate-200 text-[#0B2154]'
                               }`}
                             >
-                              {order.status}
+                              {u.role.replace('_', ' ')}
                             </span>
                           </td>
-                          <td className="py-3 px-2 sm:px-3 text-right">
-                            <button
-                              type="button"
-                              onClick={() => setReceiptOrder(order)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#F4F7FA] hover:bg-slate-200 text-xs font-semibold cursor-pointer"
+                          <td className="py-3 px-3 font-mono text-xs text-[#52627A]">
+                            {u.last_sign_in_at
+                              ? formatJakartaDateTime(u.last_sign_in_at)
+                              : 'Belum pernah login'}
+                          </td>
+                          <td className="py-3 px-3">
+                            <span
+                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold ${
+                                u.is_banned
+                                  ? 'bg-red-100 text-red-700'
+                                  : 'bg-emerald-100 text-emerald-800'
+                              }`}
                             >
-                              <Eye className="w-3.5 h-3.5" />
-                              <span>Lihat</span>
-                            </button>
+                              {u.is_banned ? (
+                                <>
+                                  <Ban className="w-3 h-3" /> Nonaktif
+                                </>
+                              ) : (
+                                <>
+                                  <CheckCircle2 className="w-3 h-3" /> Aktif
+                                </>
+                              )}
+                            </span>
+                          </td>
+                          <td className="py-3 px-3">
+                            <div className="flex items-center justify-end gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => openEditUserModal(u)}
+                                className="px-2.5 py-1.5 rounded-lg bg-[#F4F7FA] hover:bg-slate-200 text-xs font-semibold cursor-pointer"
+                              >
+                                Edit
+                              </button>
+                              {u.id !== currentUserId && (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleToggleUserBan(u)}
+                                    className="px-2.5 py-1.5 rounded-lg border border-[#DCE4EE] text-xs font-semibold cursor-pointer"
+                                  >
+                                    {u.is_banned ? 'Aktifkan' : 'Blokir'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setDeleteUserTarget(u)}
+                                    className="p-1.5 rounded-lg text-red-700 hover:bg-red-50 cursor-pointer"
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                  </button>
+                                </>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       ))
@@ -915,41 +1730,286 @@ export function AdminClient({
                   </tbody>
                 </table>
               </div>
-
-              {ordersTotalPages > 1 && (
-                <div className="pt-4 border-t border-[#DCE4EE] flex items-center justify-between text-xs">
-                  <span className="text-[#52627A]">
-                    Halaman {ordersPage} dari {ordersTotalPages} ({ordersTotal}{' '}
-                    transaksi)
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      disabled={ordersPage <= 1}
-                      onClick={() => setOrdersPage((p) => Math.max(1, p - 1))}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#DCE4EE] disabled:opacity-40 cursor-pointer"
-                    >
-                      <ChevronLeft className="w-3.5 h-3.5" /> Prev
-                    </button>
-                    <button
-                      type="button"
-                      disabled={ordersPage >= ordersTotalPages}
-                      onClick={() =>
-                        setOrdersPage((p) => Math.min(ordersTotalPages, p + 1))
-                      }
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#DCE4EE] disabled:opacity-40 cursor-pointer"
-                    >
-                      Next <ChevronRight className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-              )}
             </motion.section>
           )}
 
-          {activeTab === 'settings' && (
+          {/* TAB 4: LAPORAN TRANSAKSI & SHIFT 24 JAM */}
+          {activeTab === 'orders' && (
             <motion.section
-              key="admin-settings"
+              key="admin-orders"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.2 }}
+              className="space-y-6"
+            >
+              <div className="bg-white rounded-3xl border border-[#DCE4EE] p-4 sm:p-6 shadow-xs space-y-5">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="relative min-w-[200px] flex-1 sm:flex-none">
+                      <Search className="w-4 h-4 text-[#52627A] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="search"
+                        value={orderSearch}
+                        onChange={(e) => setOrderSearch(e.target.value)}
+                        placeholder="Kode CW-... / pelanggan"
+                        className="w-full pl-10 pr-4 py-2 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-xs sm:text-sm"
+                      />
+                    </div>
+                    <select
+                      value={orderStatus}
+                      onChange={(e) => {
+                        setOrderStatus(e.target.value);
+                        setOrdersPage(1);
+                      }}
+                      className="px-3 py-2 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-xs sm:text-sm font-semibold"
+                    >
+                      <option value="ALL">Semua Status</option>
+                      <option value="PAID">Lunas (PAID)</option>
+                      <option value="PENDING">Menunggu Bayar</option>
+                      <option value="CANCELLED">Dibatalkan</option>
+                    </select>
+                    <select
+                      value={orderMethod}
+                      onChange={(e) => {
+                        setOrderMethod(e.target.value);
+                        setOrdersPage(1);
+                      }}
+                      className="px-3 py-2 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-xs sm:text-sm font-semibold"
+                    >
+                      <option value="ALL">Semua Metode</option>
+                      <option value="TUNAI">Tunai</option>
+                      <option value="QRIS">QRIS</option>
+                      <option value="TRANSFER">Transfer</option>
+                    </select>
+                    <input
+                      type="date"
+                      value={orderDate}
+                      onChange={(e) => {
+                        setOrderDate(e.target.value);
+                        setOrdersPage(1);
+                      }}
+                      className="px-3 py-2 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-xs sm:text-sm"
+                    />
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void fetchOrders()}
+                      className="p-2.5 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] hover:bg-slate-200 cursor-pointer"
+                      title="Refresh laporan"
+                    >
+                      <RefreshCw
+                        className={`w-4 h-4 ${loadingOrders ? 'animate-spin' : ''}`}
+                      />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleExportCsv}
+                      className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#0B2154] hover:bg-[#133275] text-white text-xs sm:text-sm font-semibold cursor-pointer"
+                    >
+                      <Download className="w-4 h-4" />
+                      <span>Export CSV</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                    <thead>
+                      <tr className="border-b border-[#DCE4EE] text-[#52627A] text-[11px] uppercase tracking-wider">
+                        <th className="py-3 px-2 sm:px-3">Kode & Waktu</th>
+                        <th className="py-3 px-2 sm:px-3">Pelanggan</th>
+                        <th className="py-3 px-2 sm:px-3">Metode</th>
+                        <th className="py-3 px-2 sm:px-3">Total</th>
+                        <th className="py-3 px-2 sm:px-3">Status</th>
+                        <th className="py-3 px-2 sm:px-3 text-right">Aksi</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#F4F7FA]">
+                      {orders.length === 0 ? (
+                        <tr>
+                          <td
+                            colSpan={6}
+                            className="py-10 text-center text-[#52627A]"
+                          >
+                            Belum ada transaksi yang sesuai filter.
+                          </td>
+                        </tr>
+                      ) : (
+                        orders.map((order) => (
+                          <tr key={order.id} className="hover:bg-[#F4F7FA]">
+                            <td className="py-3 px-2 sm:px-3">
+                              <p className="font-mono font-bold text-[#0B2154]">
+                                {order.order_code}
+                              </p>
+                              <p className="font-mono text-[11px] text-[#52627A]">
+                                {formatJakartaDateTime(
+                                  order.paid_at ?? order.created_at
+                                )}
+                              </p>
+                            </td>
+                            <td className="py-3 px-2 sm:px-3">
+                              <p className="font-semibold">{order.customer_name}</p>
+                              <p className="text-[11px] text-[#52627A]">
+                                {order.order_type}
+                                {order.table_number ? ` • ${order.table_number}` : ''}
+                              </p>
+                            </td>
+                            <td className="py-3 px-2 sm:px-3 font-semibold text-xs">
+                              {order.payment_method}
+                            </td>
+                            <td className="py-3 px-2 sm:px-3 font-mono font-bold whitespace-nowrap">
+                              {formatRupiah(order.total_amount)}
+                            </td>
+                            <td className="py-3 px-2 sm:px-3">
+                              <span
+                                className={`px-2.5 py-1 rounded-full text-[11px] font-semibold ${
+                                  order.status === 'PAID'
+                                    ? 'bg-emerald-100 text-emerald-800'
+                                    : order.status === 'PENDING'
+                                    ? 'bg-amber-100 text-amber-800'
+                                    : 'bg-red-100 text-red-700'
+                                }`}
+                              >
+                                {order.status}
+                              </span>
+                            </td>
+                            <td className="py-3 px-2 sm:px-3 text-right">
+                              <div className="flex items-center justify-end gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => setReceiptOrder(order)}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#F4F7FA] hover:bg-slate-200 text-xs font-semibold cursor-pointer"
+                                >
+                                  <Eye className="w-3.5 h-3.5" />
+                                  <span>Struk</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setDeleteOrderTarget(order)}
+                                  className="p-1.5 rounded-lg text-red-700 hover:bg-red-50 cursor-pointer"
+                                  title="Hapus transaksi"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+
+                {ordersTotalPages > 1 && (
+                  <div className="pt-4 border-t border-[#DCE4EE] flex items-center justify-between text-xs">
+                    <span className="text-[#52627A]">
+                      Halaman {ordersPage} dari {ordersTotalPages} ({ordersTotal}{' '}
+                      transaksi)
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={ordersPage <= 1}
+                        onClick={() => setOrdersPage((p) => Math.max(1, p - 1))}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#DCE4EE] disabled:opacity-40 cursor-pointer"
+                      >
+                        <ChevronLeft className="w-3.5 h-3.5" /> Prev
+                      </button>
+                      <button
+                        type="button"
+                        disabled={ordersPage >= ordersTotalPages}
+                        onClick={() =>
+                          setOrdersPage((p) => Math.min(ordersTotalPages, p + 1))
+                        }
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#DCE4EE] disabled:opacity-40 cursor-pointer"
+                      >
+                        Next <ChevronRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Shifts History */}
+              <div className="bg-white rounded-3xl border border-[#DCE4EE] p-4 sm:p-6 shadow-xs space-y-4">
+                <h3 className="font-display text-lg font-bold">
+                  Rekap Shift Kasir 24 Jam
+                </h3>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b border-[#DCE4EE] text-[#52627A] uppercase tracking-wider">
+                        <th className="py-2.5 px-3">Shift & Kasir</th>
+                        <th className="py-2.5 px-3">Waktu Buka / Tutup</th>
+                        <th className="py-2.5 px-3">Modal Awal</th>
+                        <th className="py-2.5 px-3">Tunai / QRIS / Transfer</th>
+                        <th className="py-2.5 px-3">Selisih Kas</th>
+                        <th className="py-2.5 px-3">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#F4F7FA]">
+                      {shifts.length === 0 ? (
+                        <tr>
+                          <td colSpan={6} className="py-6 text-center text-[#52627A]">
+                            Belum ada riwayat shift kasir.
+                          </td>
+                        </tr>
+                      ) : (
+                        shifts.map((s) => (
+                          <tr key={s.id}>
+                            <td className="py-2.5 px-3">
+                              <p className="font-bold text-[#0B2154]">{s.shift_label}</p>
+                              <p className="text-[#52627A]">{s.cashier_name}</p>
+                            </td>
+                            <td className="py-2.5 px-3 font-mono">
+                              <p>{formatJakartaDateTime(s.opened_at)}</p>
+                              {s.closed_at && (
+                                <p className="text-[#52627A]">
+                                  s.d. {formatJakartaDateTime(s.closed_at)}
+                                </p>
+                              )}
+                            </td>
+                            <td className="py-2.5 px-3 font-mono font-semibold">
+                              {formatRupiah(s.opening_cash)}
+                            </td>
+                            <td className="py-2.5 px-3 font-mono">
+                              T: {formatRupiah(s.total_tunai)} • Q:{' '}
+                              {formatRupiah(s.total_qris)} • TR:{' '}
+                              {formatRupiah(s.total_transfer)}
+                            </td>
+                            <td className="py-2.5 px-3 font-mono font-bold">
+                              {s.cash_variance === null
+                                ? '-'
+                                : formatRupiah(s.cash_variance)}
+                            </td>
+                            <td className="py-2.5 px-3">
+                              <span
+                                className={`px-2 py-0.5 rounded-full font-bold ${
+                                  s.status === 'OPEN'
+                                    ? 'bg-emerald-100 text-emerald-800'
+                                    : 'bg-slate-200 text-[#0B2154]'
+                                }`}
+                              >
+                                {s.status}
+                              </span>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </motion.section>
+          )}
+
+          {/* TAB 5: PROMO & VOUCHER */}
+          {activeTab === 'promos' && (
+            <motion.section
+              key="admin-promos"
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
@@ -957,157 +2017,364 @@ export function AdminClient({
               className="grid lg:grid-cols-12 gap-6"
             >
               <form
-                onSubmit={handleSaveSettings}
-                className="lg:col-span-8 bg-white rounded-3xl border border-[#DCE4EE] p-6 space-y-4 shadow-xs"
+                onSubmit={handleCreatePromo}
+                className="lg:col-span-5 bg-white rounded-3xl border border-[#DCE4EE] p-6 space-y-4 shadow-xs h-fit"
               >
                 <h2 className="font-display text-xl font-bold">
-                  Pengaturan Toko 24 Jam & Pembayaran
+                  Buat Kode Promo Baru
                 </h2>
-
-                <div className="grid sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-semibold text-[#52627A] mb-1">
-                      Nama Kedai
-                    </label>
-                    <input
-                      type="text"
-                      value={settings.store_name}
-                      onChange={(e) =>
-                        setSettings({ ...settings, store_name: e.target.value })
-                      }
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-[#52627A] mb-1">
-                      Label Jam Operasional
-                    </label>
-                    <input
-                      type="text"
-                      value={settings.operating_hours_label}
-                      onChange={(e) =>
-                        setSettings({
-                          ...settings,
-                          operating_hours_label: e.target.value,
-                        })
-                      }
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-sm"
-                    />
-                  </div>
-                </div>
-
                 <div>
                   <label className="block text-xs font-semibold text-[#52627A] mb-1">
-                    Informasi Rekening Transfer
+                    Kode Voucher (Tanpa Spasi)
                   </label>
                   <input
                     type="text"
-                    value={settings.bank_info}
+                    required
+                    value={promoCodeInput}
                     onChange={(e) =>
-                      setSettings({ ...settings, bank_info: e.target.value })
+                      setPromoCodeInput(e.target.value.toUpperCase())
                     }
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-sm"
+                    placeholder="Contoh: NGOPI24JAM"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] font-mono text-sm uppercase font-bold"
                   />
                 </div>
-
-                <div className="grid sm:grid-cols-2 gap-4">
+                <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-semibold text-[#52627A] mb-1">
-                      Alamat Outlet
+                      Tipe Diskon
                     </label>
-                    <input
-                      type="text"
-                      value={settings.address}
+                    <select
+                      value={promoTypeInput}
                       onChange={(e) =>
-                        setSettings({ ...settings, address: e.target.value })
+                        setPromoTypeInput(
+                          e.target.value === 'FIXED' ? 'FIXED' : 'PERCENT'
+                        )
                       }
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-sm"
-                    />
+                      className="w-full px-3 py-2.5 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-sm font-semibold"
+                    >
+                      <option value="PERCENT">Persen (%)</option>
+                      <option value="FIXED">Nominal (Rp)</option>
+                    </select>
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-[#52627A] mb-1">
-                      Telepon / WhatsApp
+                      Nilai Diskon
                     </label>
                     <input
-                      type="text"
-                      value={settings.phone}
-                      onChange={(e) =>
-                        setSettings({ ...settings, phone: e.target.value })
-                      }
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-sm"
+                      type="number"
+                      min={1}
+                      required
+                      value={promoValueInput}
+                      onChange={(e) => setPromoValueInput(e.target.value)}
+                      className="w-full px-3 py-2.5 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] font-mono text-sm font-bold"
                     />
                   </div>
                 </div>
-
-                <div className="p-4 rounded-2xl bg-[#F4F7FA] border border-[#DCE4EE] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div>
-                    <p className="text-sm font-semibold">Upload Gambar QRIS Toko</p>
-                    <p className="text-xs text-[#52627A] mt-0.5">
-                      Gambar QRIS ini muncul otomatis saat kasir memilih metode bayar QRIS.
-                    </p>
-                  </div>
-                  <label className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#0B2154] text-white text-xs font-semibold cursor-pointer hover:bg-[#133275] shrink-0">
-                    <Upload className="w-4 h-4" />
-                    <span>{uploadingQris ? 'Mengunggah...' : 'Upload QRIS'}</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={handleUploadQris}
-                      className="hidden"
-                      disabled={uploadingQris}
-                    />
-                  </label>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={savingSettings}
-                  className="px-6 py-3 rounded-xl bg-[#D99B16] hover:bg-[#B8820E] disabled:opacity-60 text-[#07163A] text-sm font-bold cursor-pointer"
-                >
-                  {savingSettings ? 'Menyimpan...' : 'Simpan Pengaturan Toko'}
-                </button>
-              </form>
-
-              <form
-                onSubmit={handleChangePassword}
-                className="lg:col-span-4 bg-white rounded-3xl border border-[#DCE4EE] p-6 space-y-4 shadow-xs h-fit"
-              >
-                <div className="flex items-center gap-2">
-                  <KeyRound className="w-5 h-5 text-[#D99B16]" />
-                  <h2 className="font-display text-xl font-bold">
-                    Keamanan Akun
-                  </h2>
-                </div>
-                <p className="text-xs text-[#52627A]">
-                  Ubah password akun Admin ({adminEmail}) kapan saja.
-                </p>
                 <div>
                   <label className="block text-xs font-semibold text-[#52627A] mb-1">
-                    Password Baru (min. 8 karakter)
+                    Minimal Belanja (Rp)
                   </label>
                   <input
-                    type="password"
-                    required
-                    minLength={8}
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="Password baru..."
+                    type="number"
+                    min={0}
+                    value={promoMinInput}
+                    onChange={(e) => setPromoMinInput(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] font-mono text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#52627A] mb-1">
+                    Keterangan Promo
+                  </label>
+                  <input
+                    type="text"
+                    value={promoDescInput}
+                    onChange={(e) => setPromoDescInput(e.target.value)}
+                    placeholder="Misal: Diskon khusus begadang jam 22.00 - 04.00"
                     className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-sm"
                   />
                 </div>
                 <button
                   type="submit"
-                  disabled={savingPassword}
-                  className="w-full py-2.5 px-4 rounded-xl bg-[#0B2154] hover:bg-[#133275] disabled:opacity-60 text-white text-sm font-semibold cursor-pointer"
+                  disabled={savingPromo}
+                  className="w-full py-3 rounded-xl bg-[#D99B16] hover:bg-[#B8820E] text-[#07163A] font-bold text-sm cursor-pointer disabled:opacity-60"
                 >
-                  {savingPassword ? 'Memperbarui...' : 'Perbarui Password'}
+                  {savingPromo ? 'Menyimpan...' : 'Aktifkan Kode Promo'}
                 </button>
               </form>
+
+              <div className="lg:col-span-7 bg-white rounded-3xl border border-[#DCE4EE] p-6 space-y-4 shadow-xs">
+                <h2 className="font-display text-xl font-bold">
+                  Daftar Promo & Voucher Aktif
+                </h2>
+                <div className="space-y-3">
+                  {promos.map((p) => (
+                    <div
+                      key={p.id}
+                      className="p-4 rounded-2xl bg-[#F4F7FA] border border-[#DCE4EE] flex flex-wrap items-center justify-between gap-3"
+                    >
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono font-bold text-base text-[#0B2154]">
+                            {p.code}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full bg-[#0B2154] text-[#F3C969] text-[11px] font-bold">
+                            {p.discount_type === 'PERCENT'
+                              ? `${p.discount_value}%`
+                              : formatRupiah(p.discount_value)}
+                          </span>
+                        </div>
+                        <p className="text-xs text-[#52627A] mt-0.5">
+                          {p.description} (Min. {formatRupiah(p.min_order)})
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleTogglePromo(p)}
+                          className={`px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer ${
+                            p.is_active
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : 'bg-slate-200 text-[#52627A]'
+                          }`}
+                        >
+                          {p.is_active ? 'Aktif' : 'Nonaktif'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeletePromo(p.id)}
+                          className="p-1.5 rounded-lg text-red-700 hover:bg-red-50 cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </motion.section>
+          )}
+
+          {/* TAB 6: INBOX RESERVASI & PENGATURAN TOKO */}
+          {activeTab === 'inbox' && (
+            <motion.section
+              key="admin-inbox"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.2 }}
+              className="space-y-6"
+            >
+              {/* Kotak Masuk Reservasi & CWClub */}
+              <div className="bg-white rounded-3xl border border-[#DCE4EE] p-6 shadow-xs space-y-4">
+                <h2 className="font-display text-xl font-bold">
+                  Kotak Masuk Reservasi Meja & Member CWClub
+                </h2>
+                {messages.length === 0 ? (
+                  <p className="text-sm text-[#52627A]">
+                    Belum ada pesan masuk dari landing page.
+                  </p>
+                ) : (
+                  <div className="grid sm:grid-cols-2 gap-3">
+                    {messages.map((m) => (
+                      <div
+                        key={m.id}
+                        className="p-4 rounded-2xl bg-[#F4F7FA] border border-[#DCE4EE] flex flex-col justify-between gap-2"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                                m.kind === 'club'
+                                  ? 'bg-[#D99B16]/20 text-[#B8820E]'
+                                  : 'bg-[#0B2154] text-white'
+                              }`}
+                            >
+                              {m.kind === 'club' ? 'CWClub' : 'Reservasi / Pesan'}
+                            </span>
+                            <p className="font-semibold text-sm text-[#0B2154] mt-1">
+                              {m.name}
+                            </p>
+                            <p className="text-xs font-mono text-[#52627A]">
+                              {m.email}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteMessage(m.id)}
+                            className="p-1.5 rounded-lg text-red-700 hover:bg-red-50 cursor-pointer"
+                            title="Hapus pesan"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                        <p className="text-xs text-[#0B2154] leading-relaxed">
+                          {m.message}
+                        </p>
+                        <span className="text-[11px] font-mono text-[#52627A]">
+                          {formatJakartaDateTime(m.created_at)} WIB
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="grid lg:grid-cols-12 gap-6">
+                <form
+                  onSubmit={handleSaveSettings}
+                  className="lg:col-span-8 bg-white rounded-3xl border border-[#DCE4EE] p-6 space-y-4 shadow-xs"
+                >
+                  <h2 className="font-display text-xl font-bold">
+                    Pengaturan Toko 24 Jam & Pembayaran
+                  </h2>
+
+                  <div className="grid sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-[#52627A] mb-1">
+                        Nama Kedai
+                      </label>
+                      <input
+                        type="text"
+                        value={settings.store_name}
+                        onChange={(e) =>
+                          setSettings({ ...settings, store_name: e.target.value })
+                        }
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#52627A] mb-1">
+                        Label Jam Operasional
+                      </label>
+                      <input
+                        type="text"
+                        value={settings.operating_hours_label}
+                        onChange={(e) =>
+                          setSettings({
+                            ...settings,
+                            operating_hours_label: e.target.value,
+                          })
+                        }
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-sm"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-[#52627A] mb-1">
+                      Informasi Rekening Transfer
+                    </label>
+                    <input
+                      type="text"
+                      value={settings.bank_info}
+                      onChange={(e) =>
+                        setSettings({ ...settings, bank_info: e.target.value })
+                      }
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-sm"
+                    />
+                  </div>
+
+                  <div className="grid sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-[#52627A] mb-1">
+                        Alamat Outlet
+                      </label>
+                      <input
+                        type="text"
+                        value={settings.address}
+                        onChange={(e) =>
+                          setSettings({ ...settings, address: e.target.value })
+                        }
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#52627A] mb-1">
+                        Telepon / WhatsApp
+                      </label>
+                      <input
+                        type="text"
+                        value={settings.phone}
+                        onChange={(e) =>
+                          setSettings({ ...settings, phone: e.target.value })
+                        }
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-sm"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="p-4 rounded-2xl bg-[#F4F7FA] border border-[#DCE4EE] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                      <p className="text-sm font-semibold">Upload Gambar QRIS Toko</p>
+                      <p className="text-xs text-[#52627A] mt-0.5">
+                        Gambar QRIS ini muncul otomatis saat kasir memilih metode bayar QRIS.
+                      </p>
+                    </div>
+                    <label className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#0B2154] text-white text-xs font-semibold cursor-pointer hover:bg-[#133275] shrink-0">
+                      <Upload className="w-4 h-4" />
+                      <span>{uploadingQris ? 'Mengunggah...' : 'Upload QRIS'}</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handleUploadQris}
+                        className="hidden"
+                        disabled={uploadingQris}
+                      />
+                    </label>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={savingSettings}
+                    className="px-6 py-3 rounded-xl bg-[#D99B16] hover:bg-[#B8820E] disabled:opacity-60 text-[#07163A] text-sm font-bold cursor-pointer"
+                  >
+                    {savingSettings ? 'Menyimpan...' : 'Simpan Pengaturan Toko'}
+                  </button>
+                </form>
+
+                <form
+                  onSubmit={handleChangePassword}
+                  className="lg:col-span-4 bg-white rounded-3xl border border-[#DCE4EE] p-6 space-y-4 shadow-xs h-fit"
+                >
+                  <div className="flex items-center gap-2">
+                    <KeyRound className="w-5 h-5 text-[#D99B16]" />
+                    <h2 className="font-display text-xl font-bold">
+                      Password Akun Saya
+                    </h2>
+                  </div>
+                  <p className="text-xs text-[#52627A]">
+                    Ubah password pribadi akun Anda ({adminEmail}).
+                  </p>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#52627A] mb-1">
+                      Password Baru (min. 8 karakter)
+                    </label>
+                    <input
+                      type="password"
+                      required
+                      minLength={8}
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder="Password baru..."
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-sm"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={savingPassword}
+                    className="w-full py-2.5 px-4 rounded-xl bg-[#0B2154] hover:bg-[#133275] disabled:opacity-60 text-white text-sm font-semibold cursor-pointer"
+                  >
+                    {savingPassword ? 'Memperbarui...' : 'Perbarui Password'}
+                  </button>
+                </form>
+              </div>
             </motion.section>
           )}
         </AnimatePresence>
       </main>
 
+      {/* MENU ADD / EDIT MODAL */}
       <AnimatePresence>
         {menuModalOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
@@ -1198,7 +2465,7 @@ export function AdminClient({
                       required
                       value={formName}
                       onChange={(e) => setFormName(e.target.value)}
-                      placeholder="Contoh: Kopi Susu Sahabat"
+                      placeholder="Contoh: Nasi Goreng CW"
                       className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-sm"
                     />
                   </div>
@@ -1209,7 +2476,7 @@ export function AdminClient({
                     <select
                       value={formCategory}
                       onChange={(e) =>
-                        setFormCategory(e.target.value as MenuItem['category'])
+                        setFormCategory(e.target.value as MenuCategory)
                       }
                       className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-sm font-semibold"
                     >
@@ -1217,23 +2484,38 @@ export function AdminClient({
                       <option value="Non-Coffee">Non-Coffee</option>
                       <option value="Cold Drinks">Cold Drinks</option>
                       <option value="Pastry & Food">Pastry & Food</option>
+                      <option value="Eatery & Food">Eatery & Food</option>
                     </select>
                   </div>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-[#52627A] mb-1">
-                    Harga Jual (Rupiah)
-                  </label>
-                  <input
-                    type="number"
-                    min={0}
-                    step={500}
-                    required
-                    value={formPrice}
-                    onChange={(e) => setFormPrice(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] font-mono text-sm font-bold"
-                  />
+                <div className="grid sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-[#52627A] mb-1">
+                      Harga Jual (Rupiah)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step={500}
+                      required
+                      value={formPrice}
+                      onChange={(e) => setFormPrice(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] font-mono text-sm font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#52627A] mb-1">
+                      Urutan Tampil (Angka Kecil = Teratas)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={formSortOrder}
+                      onChange={(e) => setFormSortOrder(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] font-mono text-sm"
+                    />
+                  </div>
                 </div>
 
                 <div>
@@ -1292,8 +2574,114 @@ export function AdminClient({
         )}
       </AnimatePresence>
 
+      {/* STAFF / ADMIN ADD & EDIT MODAL */}
       <AnimatePresence>
-        {deleteTarget && (
+        {userModalOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 12 }}
+              className="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-[#DCE4EE] overflow-hidden"
+            >
+              <div className="flex items-center justify-between px-6 py-4 bg-[#0B2154] text-white">
+                <h3 className="font-display text-lg font-bold">
+                  {editingUser ? `Edit Akun: ${editingUser.name}` : 'Tambah Akun Admin / Kasir'}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setUserModalOpen(false)}
+                  className="p-1.5 rounded-lg hover:bg-white/10 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <form onSubmit={handleSaveUser} className="p-6 space-y-4">
+                <div>
+                  <label className="block text-xs font-semibold text-[#52627A] mb-1">
+                    Nama Lengkap Staf / Admin
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={userFormName}
+                    onChange={(e) => setUserFormName(e.target.value)}
+                    placeholder="Contoh: Kasir Shift Malam"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#52627A] mb-1">
+                    Email Login
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    value={userFormEmail}
+                    onChange={(e) => setUserFormEmail(e.target.value)}
+                    placeholder="kasir.malam@cwcoffee.id"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#52627A] mb-1">
+                    {editingUser
+                      ? 'Password Baru (kosongkan jika tidak diubah)'
+                      : 'Password Awal (min. 8 karakter)'}
+                  </label>
+                  <input
+                    type="password"
+                    minLength={editingUser ? 0 : 8}
+                    required={!editingUser}
+                    value={userFormPassword}
+                    onChange={(e) => setUserFormPassword(e.target.value)}
+                    placeholder="Minimal 8 karakter..."
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#52627A] mb-1">
+                    Hak Akses (Role)
+                  </label>
+                  <select
+                    value={userFormRole}
+                    onChange={(e) =>
+                      setUserFormRole(e.target.value as StaffUserItem['role'])
+                    }
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-sm font-semibold"
+                  >
+                    <option value="kasir">Kasir (Hanya Kasir POS & Shift)</option>
+                    <option value="admin">Admin (Kelola Menu, Landing, Laporan & Kasir)</option>
+                    {isSuperAdmin && (
+                      <option value="super_admin">Super Admin (Hak Akses Penuh)</option>
+                    )}
+                  </select>
+                </div>
+                <div className="flex items-center gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setUserModalOpen(false)}
+                    className="flex-1 py-2.5 rounded-xl border border-[#DCE4EE] text-sm font-semibold cursor-pointer"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingUser}
+                    className="flex-1 py-2.5 rounded-xl bg-[#D99B16] hover:bg-[#B8820E] text-[#07163A] text-sm font-bold cursor-pointer disabled:opacity-60"
+                  >
+                    {savingUser ? 'Menyimpan...' : 'Simpan Akun'}
+                  </button>
+                </div>
+              </form>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* CONFIRM DELETE MENU MODAL */}
+      <AnimatePresence>
+        {deleteMenuTarget && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-xs">
             <motion.div
               initial={{ opacity: 0, scale: 0.95 }}
@@ -1305,12 +2693,12 @@ export function AdminClient({
                 Hapus Menu?
               </h3>
               <p className="text-sm text-[#52627A]">
-                Menu <strong>{deleteTarget.name}</strong> akan dihapus dari daftar aktif. Riwayat transaksi lama tetap tersimpan aman.
+                Menu <strong>{deleteMenuTarget.name}</strong> akan dihapus permanen dari katalog.
               </p>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setDeleteTarget(null)}
+                  onClick={() => setDeleteMenuTarget(null)}
                   className="flex-1 py-2.5 rounded-xl border border-[#DCE4EE] text-sm font-semibold cursor-pointer"
                 >
                   Batal
@@ -1322,6 +2710,83 @@ export function AdminClient({
                   className="flex-1 py-2.5 rounded-xl bg-red-700 hover:bg-red-800 disabled:opacity-60 text-white text-sm font-semibold cursor-pointer"
                 >
                   {deletingMenu ? 'Menghapus...' : 'Ya, Hapus'}
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* CONFIRM DELETE USER MODAL */}
+      <AnimatePresence>
+        {deleteUserTarget && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-xs">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="w-full max-w-sm bg-white rounded-2xl p-6 shadow-2xl border border-[#DCE4EE] space-y-4"
+            >
+              <h3 className="font-display text-lg font-bold text-[#0B2154]">
+                Hapus Akun Staf/Admin?
+              </h3>
+              <p className="text-sm text-[#52627A]">
+                Akun <strong className="font-mono">{deleteUserTarget.email}</strong> tidak akan bisa login lagi.
+              </p>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDeleteUserTarget(null)}
+                  className="flex-1 py-2.5 rounded-xl border border-[#DCE4EE] text-sm font-semibold cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  disabled={deletingUser}
+                  onClick={handleDeleteUser}
+                  className="flex-1 py-2.5 rounded-xl bg-red-700 hover:bg-red-800 disabled:opacity-60 text-white text-sm font-semibold cursor-pointer"
+                >
+                  {deletingUser ? 'Menghapus...' : 'Ya, Hapus'}
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* CONFIRM DELETE ORDER MODAL */}
+      <AnimatePresence>
+        {deleteOrderTarget && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-xs">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="w-full max-w-sm bg-white rounded-2xl p-6 shadow-2xl border border-[#DCE4EE] space-y-4"
+            >
+              <h3 className="font-display text-lg font-bold text-[#0B2154]">
+                Hapus Transaksi?
+              </h3>
+              <p className="text-sm text-[#52627A]">
+                Transaksi <strong className="font-mono">{deleteOrderTarget.order_code}</strong> senilai{' '}
+                <strong>{formatRupiah(deleteOrderTarget.total_amount)}</strong> akan dihapus permanen.
+              </p>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDeleteOrderTarget(null)}
+                  className="flex-1 py-2.5 rounded-xl border border-[#DCE4EE] text-sm font-semibold cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  disabled={deletingOrder}
+                  onClick={handleDeleteOrder}
+                  className="flex-1 py-2.5 rounded-xl bg-red-700 hover:bg-red-800 disabled:opacity-60 text-white text-sm font-semibold cursor-pointer"
+                >
+                  {deletingOrder ? 'Menghapus...' : 'Ya, Hapus'}
                 </button>
               </div>
             </motion.div>

@@ -13,7 +13,7 @@ export async function GET() {
       .from('contact_messages')
       .select('*')
       .order('created_at', { ascending: false })
-      .limit(30);
+      .limit(50);
 
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 400 });
@@ -57,5 +57,29 @@ export async function POST(request: NextRequest) {
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Gagal mengirim pesan.';
     return NextResponse.json({ error: message }, { status: 500 });
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  try {
+    const { supabase, isAdmin } = await getAdminContext();
+    if (!isAdmin) {
+      return NextResponse.json({ error: 'Akses ditolak.' }, { status: 403 });
+    }
+
+    const { searchParams } = new URL(request.url);
+    const id = Number(searchParams.get('id'));
+    if (!Number.isFinite(id)) {
+      return NextResponse.json({ error: 'ID pesan tidak valid.' }, { status: 400 });
+    }
+
+    const { error } = await supabase.from('contact_messages').delete().eq('id', id);
+    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+    return NextResponse.json({ success: true });
+  } catch (err) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : 'Gagal menghapus pesan.' },
+      { status: 500 }
+    );
   }
 }

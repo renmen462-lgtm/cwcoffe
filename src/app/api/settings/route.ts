@@ -58,6 +58,10 @@ export async function PATCH(request: NextRequest) {
       updates.is_open_24h = Boolean(body.is_open_24h);
     }
 
+    if (body.landing_config !== undefined && typeof body.landing_config === 'object') {
+      updates.landing_config = body.landing_config;
+    }
+
     const { data, error } = await supabase
       .from('store_settings')
       .update(updates)

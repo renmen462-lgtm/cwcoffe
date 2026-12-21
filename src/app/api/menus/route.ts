@@ -3,6 +3,14 @@ import { createClient } from '@/lib/supabase/server';
 import { getAdminContext } from '@/lib/auth';
 import { slugifyMenuName } from '@/lib/format';
 
+const VALID_CATEGORIES = new Set([
+  'Coffee',
+  'Non-Coffee',
+  'Cold Drinks',
+  'Pastry & Food',
+  'Eatery & Food',
+]);
+
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
@@ -73,14 +81,19 @@ export async function POST(request: NextRequest) {
     const category = String(body.category ?? 'Coffee').trim();
     const description = String(body.description ?? '').trim();
     const price = Number(body.price);
-    const image_url = String(body.image_url ?? '/images/menu/caffe-latte.jpg').trim();
+    const image_url = String(
+      body.image_url ?? '/images/menu/kopi-susu-sahabat.png'
+    ).trim();
     const is_popular = Boolean(body.is_popular);
     const is_available = body.is_available === undefined ? true : Boolean(body.is_available);
+    const sort_order = Number.isFinite(Number(body.sort_order))
+      ? Math.round(Number(body.sort_order))
+      : 20;
 
     if (!name || name.length < 2) {
       return NextResponse.json({ error: 'Nama menu minimal 2 karakter.' }, { status: 400 });
     }
-    if (!['Coffee', 'Non-Coffee', 'Cold Drinks', 'Pastry & Food'].includes(category)) {
+    if (!VALID_CATEGORIES.has(category)) {
       return NextResponse.json({ error: 'Kategori tidak valid.' }, { status: 400 });
     }
     if (!Number.isFinite(price) || price < 0) {
@@ -104,7 +117,7 @@ export async function POST(request: NextRequest) {
         image_url,
         is_popular,
         is_available,
-        sort_order: 50,
+        sort_order,
       })
       .select()
       .single();

@@ -4,8 +4,8 @@ import { getAdminContext } from '@/lib/auth';
 
 export async function GET(request: NextRequest) {
   try {
-    const { supabase, isAdmin } = await getAdminContext();
-    if (!isAdmin) {
+    const { supabase, isStaff } = await getAdminContext();
+    if (!isStaff) {
       return NextResponse.json(
         { error: 'Akses ditolak. Login admin/kasir diperlukan.' },
         { status: 401 }
@@ -50,7 +50,6 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
 
-    // Compute 24h Jakarta today KPIs
     const jakartaToday = new Intl.DateTimeFormat('en-CA', {
       timeZone: 'Asia/Jakarta',
       year: 'numeric',
@@ -104,6 +103,7 @@ export async function POST(request: NextRequest) {
     const order_type = body.order_type === 'Takeaway' ? 'Takeaway' : 'Dine-In';
     const table_number = body.table_number ? String(body.table_number).trim() : null;
     const notes = body.notes ? String(body.notes).trim() : null;
+    const promo_code = body.promo_code ? String(body.promo_code).trim().toUpperCase() : null;
     const rawItems = Array.isArray(body.items) ? body.items : [];
 
     const items = rawItems.map((it: Record<string, unknown>) => ({
@@ -116,8 +116,8 @@ export async function POST(request: NextRequest) {
     }
 
     if (mode === 'walkin_pay') {
-      const { supabase, isAdmin, name } = await getAdminContext();
-      if (!isAdmin) {
+      const { supabase, isStaff, name } = await getAdminContext();
+      if (!isStaff) {
         return NextResponse.json(
           { error: 'Hanya Kasir/Admin yang bisa menyelesaikan pembayaran langsung.' },
           { status: 401 }
@@ -136,6 +136,7 @@ export async function POST(request: NextRequest) {
         p_payment_method: payment_method,
         p_cash_received: Math.round(cash_received),
         p_cashier_name: name,
+        p_promo_code: promo_code,
       });
 
       if (error) {
@@ -152,6 +153,7 @@ export async function POST(request: NextRequest) {
       p_table_number: table_number,
       p_notes: notes,
       p_items: items,
+      p_promo_code: promo_code,
     });
 
     if (error) {

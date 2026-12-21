@@ -8,12 +8,13 @@ import { Lock, Mail, ArrowLeft, LogIn, Clock } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { BrandLogo } from '@/components/BrandLogo';
 import { useToast } from '@/components/ToastProvider';
+import { cwSound } from '@/lib/sound';
 
 function LoginFormInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { showToast } = useToast();
-  const nextPath = searchParams.get('next') || '/kasir';
+  const nextPath = searchParams.get('next') || '';
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -33,16 +34,23 @@ function LoginFormInner() {
         throw new Error(error.message);
       }
 
-      const role = data.user?.app_metadata?.role;
-      if (role !== 'admin') {
+      const role = String(data.user?.app_metadata?.role ?? '');
+      if (!['super_admin', 'admin', 'kasir'].includes(role)) {
         await supabase.auth.signOut();
         throw new Error('Akun ini belum memiliki hak akses Admin / Kasir.');
       }
 
+      cwSound.play('success');
       showToast('Login berhasil! Mengalihkan ke panel CW Coffee...', 'success');
-      router.push(nextPath.startsWith('/') ? nextPath : '/kasir');
+
+      if (role === 'kasir') {
+        router.push('/kasir');
+      } else {
+        router.push(nextPath.startsWith('/') ? nextPath : '/admin');
+      }
       router.refresh();
     } catch (err) {
+      cwSound.play('error');
       const msg =
         err instanceof Error
           ? err.message === 'Invalid login credentials'

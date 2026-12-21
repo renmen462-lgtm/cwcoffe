@@ -41,6 +41,12 @@ export function ReceiptModal({
         (it) => `${it.menu_name} x${it.quantity} = ${formatRupiah(it.line_total)}`
       ),
       '--------------------------------',
+      ...(order.discount_amount > 0
+        ? [
+            `Subtotal: ${formatRupiah(order.subtotal)}`,
+            `Diskon (${order.promo_code ?? 'PROMO'}): -${formatRupiah(order.discount_amount)}`,
+          ]
+        : []),
       `Total: ${formatRupiah(order.total_amount)}`,
       `Metode: ${order.payment_method}`,
       ...(order.payment_method === 'TUNAI'
@@ -49,7 +55,7 @@ export function ReceiptModal({
             `Kembalian: ${formatRupiah(order.change_amount)}`,
           ]
         : []),
-      `Status: ${order.status}`,
+      `Status: ${order.status} | Dapur: ${order.prep_status ?? 'QUEUED'}`,
       '#SemangatTiadaBatas • Terima kasih!',
     ];
     try {
@@ -153,6 +159,20 @@ export function ReceiptModal({
             </div>
 
             <div className="space-y-1.5 text-xs">
+              {order.discount_amount > 0 && (
+                <>
+                  <div className="flex justify-between text-[#52627A]">
+                    <span>Subtotal</span>
+                    <span className="font-mono">{formatRupiah(order.subtotal)}</span>
+                  </div>
+                  <div className="flex justify-between text-emerald-700 font-semibold">
+                    <span>Promo ({order.promo_code ?? 'DISKON'})</span>
+                    <span className="font-mono">
+                      -{formatRupiah(order.discount_amount)}
+                    </span>
+                  </div>
+                </>
+              )}
               <div className="flex justify-between text-base font-bold text-[#0B2154]">
                 <span>TOTAL</span>
                 <span className="font-mono">{formatRupiah(order.total_amount)}</span>

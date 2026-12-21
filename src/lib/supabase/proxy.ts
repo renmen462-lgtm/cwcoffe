@@ -32,15 +32,23 @@ export async function updateSession(request: NextRequest) {
     }
   );
 
-  // Refresh session claims before rendering protected routes
   const { data } = await supabase.auth.getClaims();
   const claims = data?.claims as
     | { app_metadata?: { role?: string } }
     | undefined;
-  const isAdmin = claims?.app_metadata?.role === 'admin';
+  const role = claims?.app_metadata?.role ?? '';
+  const isAdmin = role === 'super_admin' || role === 'admin';
+  const isStaff = isAdmin || role === 'kasir';
 
   const pathname = request.nextUrl.pathname;
-  if ((pathname.startsWith('/admin') || pathname.startsWith('/kasir')) && !isAdmin) {
+  if (pathname.startsWith('/admin') && !isAdmin) {
+    const targetUrl = request.nextUrl.clone();
+    targetUrl.pathname = isStaff ? '/kasir' : '/login';
+    if (!isStaff) targetUrl.searchParams.set('next', pathname);
+    return NextResponse.redirect(targetUrl);
+  }
+
+  if (pathname.startsWith('/kasir') && !isStaff) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = '/login';
     loginUrl.searchParams.set('next', pathname);

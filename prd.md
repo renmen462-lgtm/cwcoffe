@@ -174,29 +174,37 @@
 ---
 
 ### Status Arsitektur & Lingkungan Aktif
-- **Status Fase:** Revisi identitas visual resmi **CW Coffee & Eatery** (Navy-Gold + aset asli + menu Tunjangan Produktif) selesai diterapkan dan siap deploy ulang.
+- **Status Fase:** Revisi v2.0 selesai diterapkan — Kontrol Penuh Admin, Landing Page CMS, Manajemen Akun Staf/Admin via Edge Function, Sound Effect Web Audio, Animasi Kategori Canva, Realtime POS, Shift 24 Jam, Promo, & Order Tracker.
 - **Akun GitHub Aktif:** `renmen462-lgtm` (`renmen462@gmail.com`), repo `cwcoffe` (`Public`).
-- **Database & Storage Aktif:** Full Supabase `cw-coffee` (`fmdkhqbzmdfupvhtlvfp`) di **Region Singapore (`ap-southeast-1`)** dengan `@supabase/ssr` + `@supabase/supabase-js`, Row-Level Security (RLS), Storage bucket `menu-images`, dan PostgreSQL RPC (`create_cw_order`, `process_cw_payment`, `create_and_pay_cw_order`).
-- **Autentikasi Admin:** Supabase Auth (`app_metadata.role = 'admin'`), sesi HTTP-only cookies di-refresh via `src/proxy.ts` + `src/lib/supabase/proxy.ts`.
-- **Identitas Visual & Aset Brand Resmi:**
-  - Palet aktif: **Deep Navy `#0B2154`**, **Night Navy `#07163A`**, **Golden Amber `#D99B16`**, **Ice Slate `#F4F7FA`**.
-  - Aset resmi di `public/images/brand/`: `cw-logo.png` (Logo CW Coffee®), `cw-promo-tunjangan.jpg`, `cw-outlet-brick.jpg`, `cw-outlet-courtyard.jpg`, `cw-outlet-sky.jpg`, `cw-drinks-lineup.jpg`.
-  - Aset Canva Navy-Gold & Produk: `DAHeVAJ4L6k` (`public/images/canva/hero-navy.png`) dan `DAHeVJ_dCCM` (6 gambar menu *Tunjangan Produktif* di `public/images/menu/`), melengkapi desain Canva sebelumnya (`DAHeVAPuGIU`, `DAHeVPhpLYY`, `DAHeVFZcgQY`).
+- **Database, Storage & Edge Functions Aktif:**
+  - Full Supabase `cw-coffee` (`fmdkhqbzmdfupvhtlvfp`) di **Region Singapore (`ap-southeast-1`)**.
+  - Edge Function `manage-admin-users` (`ACTIVE`, `verify_jwt: true`) untuk CRUD akun `super_admin`, `admin`, dan `kasir`.
+  - **Supabase Realtime** aktif pada `public.orders` untuk bel notifikasi order masuk real-time di `/kasir`.
+- **Role & Autentikasi:**
+  - `super_admin` (`admin@cwcoffee.id`): Hak penuh atas semua modul, termasuk manajemen akun staf/admin (dengan pengaman minimal 1 Super Admin aktif) dan hapus transaksi.
+  - `admin`: Hak penuh menu, harga, gambar, Landing Page CMS, promo, laporan, inbox, dan kasir.
+  - `kasir`: Akses khusus `/kasir` (pembayaran Tunai/QRIS/Transfer, antrean bayar, dapur barista, dan buka/tutup shift 24 jam).
+- **Desain Grafis & Sound:**
+  - Aset Canva kategori menu (`DAHeVACA7t4`: `cat-all.png`, `cat-coffee.png`, `cat-noncoffee.png`, `cat-cold.png`, `cat-pastry.png`) + Navy-Gold Hero (`DAHeVAJ4L6k`) + Tunjangan Produktif (`DAHeVJ_dCCM`).
+  - `src/lib/sound.ts` (Web Audio API Synthesizer: *click*, *cart*, *success*, *alert*, *error* dengan toggle Mute/Unmute).
 - **Target Deploy:** Vercel (`https://cwcoffe.vercel.app`).
 
 ### Skema Kolom Database Terkini yang Sedang Berjalan
-- **`public.menus`**: `id`, `name`, `slug`, `category` (`Coffee | Non-Coffee | Cold Drinks | Pastry & Food`), `description`, `price`, `image_url`, `is_popular`, `is_available`, `sort_order`, `created_at`, `updated_at` (15 menu aktif termasuk 6 menu *Tunjangan Produktif*: Kopi Susu Sahabat 15K, Fresh Honey Lemon 12K, Milo Creamy 17K, Salted Caramel Latte 25K, Oreo Iced Latte 19K, Black Creamy 25K).
-- **`public.orders`**: `id`, `order_code` (`CW-YYYYMMDD-XXX`), `customer_name`, `order_type` (`Dine-In | Takeaway`), `table_number`, `subtotal`, `tax_amount`, `total_amount`, `payment_method` (`TUNAI | QRIS | TRANSFER | BELUM_BAYAR`), `cash_received`, `change_amount`, `status` (`PENDING | PAID | CANCELLED`), `cashier_name`, `notes`, `created_at`, `paid_at`.
+- **`public.menus`**: `id`, `name`, `slug`, `category` (`Coffee | Non-Coffee | Cold Drinks | Pastry & Food | Eatery & Food`), `description`, `price`, `image_url`, `is_popular`, `is_available`, `sort_order`, `created_at`, `updated_at`.
+- **`public.orders`**: `id`, `order_code`, `customer_name`, `order_type`, `table_number`, `subtotal`, `discount_amount`, `promo_code`, `tax_amount`, `total_amount`, `payment_method`, `cash_received`, `change_amount`, `status` (`PENDING | PAID | CANCELLED`), `prep_status` (`QUEUED | PREPARING | READY`), `cashier_name`, `notes`, `created_at`, `paid_at`.
 - **`public.order_items`**: `id`, `order_id`, `menu_id`, `menu_name`, `unit_price`, `quantity`, `line_total`.
-- **`public.store_settings`**: `id=1`, `store_name` (`CW Coffee & Eatery`), `tagline`, `is_open_24h`, `operating_hours_label`, `address`, `phone`, `email`, `qris_image_url`, `bank_info`, `updated_at`.
+- **`public.store_settings`**: `id=1`, `store_name`, `tagline`, `is_open_24h`, `operating_hours_label`, `address`, `phone`, `email`, `qris_image_url`, `bank_info`, `landing_config` (JSONB CMS), `updated_at`.
+- **`public.promos`**: `id`, `code`, `description`, `discount_type` (`PERCENT | FIXED`), `discount_value`, `min_order`, `is_active`, `created_at`.
+- **`public.cashier_shifts`**: `id`, `cashier_id`, `cashier_name`, `shift_label`, `opening_cash`, `closing_cash`, `expected_cash`, `cash_variance`, `total_tunai`, `total_qris`, `total_transfer`, `orders_count`, `notes`, `status` (`OPEN | CLOSED`), `opened_at`, `closed_at`.
 - **`public.contact_messages`**: `id`, `name`, `email`, `message`, `kind` (`contact | club`), `created_at`.
 - **Storage Bucket**: `menu-images` (public read, admin-only upload/update/delete).
 
 ### Logika Bisnis & Formula Hitung yang Berlaku Saat Ini
 - Penomoran order: `CW-YYYYMMDD-XXX` dihitung oleh `private.next_cw_order_code()` memakai `pg_advisory_xact_lock` di zona waktu `Asia/Jakarta`.
-- Integritas harga: `public.create_cw_order` memvalidasi item & harga langsung dari `public.menus` di server lalu mengunci `unit_price` ke `order_items`.
-- Kalkulasi tunai kasir: `public.process_cw_payment` memvalidasi `cash_received >= total_amount` dan menghitung `change_amount = cash_received - total_amount`.
+- Integritas harga & promo: `public.create_cw_order` memvalidasi item dari `public.menus` serta promo aktif dari `public.promos`, menghitung `discount_amount` dan `total_amount = greatest(0, subtotal - discount_amount)` di server.
+- Kalkulasi tunai kasir & shift 24 jam: `change_amount = cash_received - total_amount`; `expected_cash = opening_cash + total_tunai`; `cash_variance = closing_cash - expected_cash`.
 
 ### Log Pembaruan Resmi
-- `2026-12-21`: Inisialisasi `ZettBOT.md` & `prd.md`, setup Supabase Singapore (`fmdkhqbzmdfupvhtlvfp`), implementasi penuh Landing Page, Login, POS Kasir (`/kasir`), Dashboard Admin (`/admin`), dan deploy ke `https://cwcoffe.vercel.app`.
-- `2026-12-21 (Revisi UI Brand Resmi)`: Penyesuaian seluruh tema ke identitas resmi **CW Coffee & Eatery** (Deep Navy `#0B2154`, Golden Amber `#D99B16`, Ice Slate `#F4F7FA`), integrasi logo resmi `cw-logo.png`, foto outlet & minuman resmi, aset Canva Navy-Gold, serta penambahan 6 menu *Tunjangan Produktif* (`12K–25K`) ke Supabase.
+- `2026-12-21`: Inisialisasi `ZettBOT.md` & `prd.md`, setup Supabase Singapore (`fmdkhqbzmdfupvhtlvfp`), deploy awal ke `https://cwcoffe.vercel.app`.
+- `2026-12-21 (Revisi UI Brand Resmi)`: Penyesuaian ke identitas resmi **CW Coffee & Eatery** (Navy-Gold), foto outlet & produk asli, serta 6 menu *Tunjangan Produktif*.
+- `2026-12-21 (Revisi v2.0 Full Control)`: Penambahan manajemen tambah/kurang/urut/duplikat menu, animasi switch kategori Canva Konsep A + Web Audio sound effect, Landing Page CMS Editor, manajemen login & role Admin/Kasir via Edge Function `manage-admin-users`, Realtime bell POS, Shift 24 Jam, Promo/Voucher, Order Tracker, & Inbox Reservasi.

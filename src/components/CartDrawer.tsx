@@ -11,10 +11,12 @@ import {
   CheckCircle2,
   Coffee,
   ArrowRight,
+  Tag,
 } from 'lucide-react';
-import { MenuItem, OrderRecord } from '@/types/database';
+import { MenuItem, OrderRecord, PromoItem } from '@/types/database';
 import { formatRupiah } from '@/lib/format';
 import { useToast } from '@/components/ToastProvider';
+import { cwSound } from '@/lib/sound';
 
 export interface CartEntry {
   menu: MenuItem;
@@ -45,12 +47,55 @@ export function CartDrawer({
   const [orderType, setOrderType] = useState<'Dine-In' | 'Takeaway'>('Dine-In');
   const [tableNumber, setTableNumber] = useState('');
   const [notes, setNotes] = useState('');
+  const [promoInput, setPromoInput] = useState('');
+  const [appliedPromo, setAppliedPromo] = useState<PromoItem | null>(null);
+  const [checkingPromo, setCheckingPromo] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const subtotal = cart.reduce(
     (sum, entry) => sum + entry.menu.price * entry.quantity,
     0
   );
+
+  const discountAmount = (() => {
+    if (!appliedPromo || subtotal < appliedPromo.min_order) return 0;
+    if (appliedPromo.discount_type === 'PERCENT') {
+      return Math.min(
+        subtotal,
+        Math.floor((subtotal * appliedPromo.discount_value) / 100)
+      );
+    }
+    return Math.min(subtotal, appliedPromo.discount_value);
+  })();
+
+  const finalTotal = Math.max(0, subtotal - discountAmount);
+
+  const handleApplyPromo = async () => {
+    const code = promoInput.trim().toUpperCase();
+    if (!code) {
+      showToast('Masukkan kode promo terlebih dahulu.', 'info');
+      return;
+    }
+    setCheckingPromo(true);
+    try {
+      const res = await fetch(
+        `/api/promos?code=${encodeURIComponent(code)}&subtotal=${subtotal}`
+      );
+      const data = (await res.json()) as { promo?: PromoItem; error?: string };
+      if (!res.ok || !data.promo) {
+        throw new Error(data.error ?? 'Kode promo tidak berlaku.');
+      }
+      setAppliedPromo(data.promo);
+      cwSound.play('cart');
+      showToast(`Promo ${data.promo.code} berhasil diterapkan!`, 'success');
+    } catch (err) {
+      cwSound.play('error');
+      setAppliedPromo(null);
+      showToast(err instanceof Error ? err.message : 'Promo tidak valid.', 'error');
+    } finally {
+      setCheckingPromo(false);
+    }
+  };
 
   const handleSubmitOrder = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -67,6 +112,10 @@ export function CartDrawer({
         order_type: orderType,
         table_number: orderType === 'Dine-In' ? tableNumber.trim() : '',
         notes: notes.trim(),
+        promo_code:
+          appliedPromo && subtotal >= appliedPromo.min_order
+            ? appliedPromo.code
+            : null,
         items: cart.map((entry) => ({
           menu_id: Number(entry.menu.id),
           quantity: Number(entry.quantity),
@@ -84,6 +133,7 @@ export function CartDrawer({
         throw new Error(data.error ?? 'Gagal mengirim pesanan.');
       }
 
+      cwSound.play('success');
       showToast(
         `Pesanan ${data.order.order_code} berhasil dibuat! Silakan bayar di kasir.`,
         'success'
@@ -92,9 +142,12 @@ export function CartDrawer({
       setCustomerName('');
       setTableNumber('');
       setNotes('');
+      setPromoInput('');
+      setAppliedPromo(null);
       onClose();
       onOrderCreated(data.order);
     } catch (err) {
+      cwSound.play('error');
       const msg = err instanceof Error ? err.message : 'Terjadi kesalahan.';
       showToast(msg, 'error');
     } finally {
@@ -185,7 +238,10 @@ export function CartDrawer({
                           <div className="flex items-center gap-1.5">
                             <button
                               type="button"
-                              onClick={() => onUpdateQty(entry.menu.id, -1)}
+                              onClick={() => {
+                                cwSound.play('click');
+                                onUpdateQty(entry.menu.id, -1);
+                              }}
                               className="w-7 h-7 rounded-lg bg-[#F4F7FA] hover:bg-slate-200 flex items-center justify-center text-[#0B2154] transition-colors cursor-pointer"
                               aria-label="Kurangi jumlah"
                             >
@@ -196,7 +252,10 @@ export function CartDrawer({
                             </span>
                             <button
                               type="button"
-                              onClick={() => onUpdateQty(entry.menu.id, 1)}
+                              onClick={() => {
+                                cwSound.play('click');
+                                onUpdateQty(entry.menu.id, 1);
+                              }}
                               className="w-7 h-7 rounded-lg bg-[#0B2154] hover:bg-[#133275] flex items-center justify-center text-white transition-colors cursor-pointer"
                               aria-label="Tambah jumlah"
                             >
@@ -214,6 +273,53 @@ export function CartDrawer({
                         </motion.div>
                       ))}
                     </AnimatePresence>
+                  </div>
+
+                  {/* Promo Code Box */}
+                  <div className="p-3.5 rounded-xl bg-white border border-[#DCE4EE] space-y-2">
+                    <label
+                      htmlFor="cart-promo-code"
+                      className="flex items-center gap-1.5 text-xs font-semibold text-[#52627A]"
+                    >
+                      <Tag className="w-3.5 h-3.5 text-[#D99B16]" />
+                      Kode Promo / Voucher (Opsional)
+                    </label>
+                    <div className="flex gap-2">
+                      <input
+                        id="cart-promo-code"
+                        type="text"
+                        value={promoInput}
+                        onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
+                        placeholder="Misal: BEGADANG10"
+                        className="flex-1 px-3 py-2 rounded-lg bg-[#F4F7FA] border border-[#DCE4EE] text-xs font-mono uppercase"
+                      />
+                      {appliedPromo ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAppliedPromo(null);
+                            setPromoInput('');
+                          }}
+                          className="px-3 py-2 rounded-lg border border-red-200 text-red-600 text-xs font-semibold cursor-pointer"
+                        >
+                          Lepas
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={checkingPromo}
+                          onClick={handleApplyPromo}
+                          className="px-3.5 py-2 rounded-lg bg-[#0B2154] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                        >
+                          {checkingPromo ? 'Cek...' : 'Pakai'}
+                        </button>
+                      )}
+                    </div>
+                    {appliedPromo && (
+                      <p className="text-[11px] text-emerald-700 font-semibold">
+                        Aktif: {appliedPromo.code} — {appliedPromo.description}
+                      </p>
+                    )}
                   </div>
 
                   <form
@@ -305,11 +411,23 @@ export function CartDrawer({
             </div>
 
             {cart.length > 0 && (
-              <div className="p-5 bg-white border-t border-[#DCE4EE] space-y-3">
+              <div className="p-5 bg-white border-t border-[#DCE4EE] space-y-2.5">
+                {discountAmount > 0 && (
+                  <>
+                    <div className="flex items-center justify-between text-xs text-[#52627A]">
+                      <span>Subtotal</span>
+                      <span className="font-mono">{formatRupiah(subtotal)}</span>
+                    </div>
+                    <div className="flex items-center justify-between text-xs font-semibold text-emerald-700">
+                      <span>Diskon ({appliedPromo?.code})</span>
+                      <span className="font-mono">-{formatRupiah(discountAmount)}</span>
+                    </div>
+                  </>
+                )}
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-[#52627A]">Total Tagihan</span>
                   <span className="font-mono text-lg font-bold text-[#0B2154]">
-                    {formatRupiah(subtotal)}
+                    {formatRupiah(finalTotal)}
                   </span>
                 </div>
                 <p className="text-[11px] text-[#52627A] flex items-center gap-1.5">

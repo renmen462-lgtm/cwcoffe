@@ -2,14 +2,18 @@ import React from 'react';
 import { createClient } from '@/lib/supabase/server';
 import { getAdminContext } from '@/lib/auth';
 import { LandingClient } from '@/components/LandingClient';
-import { MenuItem, StoreSettings } from '@/types/database';
+import {
+  DEFAULT_LANDING_CONFIG,
+  MenuItem,
+  StoreSettings,
+} from '@/types/database';
 
 export const dynamic = 'force-dynamic';
 
 const FALLBACK_SETTINGS: StoreSettings = {
   id: 1,
-  store_name: 'CW Coffee',
-  tagline: 'Good Coffee, Better Days — Open 24 Hours',
+  store_name: 'CW Coffee & Eatery',
+  tagline: 'Coffee & Eatery • #SemangatTiadaBatas • Open 24 Hours',
   is_open_24h: true,
   operating_hours_label: 'Open 24 Hours • Senin - Minggu',
   address: 'Jl. Kopi Nusantara No. 24, Jakarta Selatan',
@@ -17,12 +21,13 @@ const FALLBACK_SETTINGS: StoreSettings = {
   email: 'hello@cwcoffee.id',
   qris_image_url: null,
   bank_info: 'BCA 8820-2400-24 a.n. CW Coffee Indonesia',
+  landing_config: DEFAULT_LANDING_CONFIG,
   updated_at: new Date().toISOString(),
 };
 
 export default async function HomePage() {
   const supabase = await createClient();
-  const { isAdmin } = await getAdminContext();
+  const { isAdmin, isStaff } = await getAdminContext();
 
   const [menusRes, popularRes, settingsRes] = await Promise.all([
     supabase
@@ -44,7 +49,17 @@ export default async function HomePage() {
   const initialMenus = (menusRes.data ?? []) as MenuItem[];
   const initialTotal = menusRes.count ?? initialMenus.length;
   const initialPopular = (popularRes.data ?? []) as MenuItem[];
-  const settings = (settingsRes.data as StoreSettings | null) ?? FALLBACK_SETTINGS;
+  const rawSettings = settingsRes.data as StoreSettings | null;
+  const settings: StoreSettings = rawSettings
+    ? {
+        ...FALLBACK_SETTINGS,
+        ...rawSettings,
+        landing_config: {
+          ...DEFAULT_LANDING_CONFIG,
+          ...(rawSettings.landing_config ?? {}),
+        },
+      }
+    : FALLBACK_SETTINGS;
 
   return (
     <LandingClient
@@ -53,6 +68,7 @@ export default async function HomePage() {
       initialPopular={initialPopular}
       settings={settings}
       isAdmin={isAdmin}
+      isStaff={isStaff}
     />
   );
 }

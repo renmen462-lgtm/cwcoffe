@@ -1,6 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminContext } from '@/lib/auth';
 
+const VALID_CATEGORIES = new Set([
+  'Coffee',
+  'Non-Coffee',
+  'Cold Drinks',
+  'Pastry & Food',
+  'Eatery & Food',
+]);
+
 export async function PATCH(
   request: NextRequest,
   context: { params: Promise<{ id: string }> }
@@ -35,7 +43,7 @@ export async function PATCH(
 
     if (body.category !== undefined) {
       const category = String(body.category).trim();
-      if (!['Coffee', 'Non-Coffee', 'Cold Drinks', 'Pastry & Food'].includes(category)) {
+      if (!VALID_CATEGORIES.has(category)) {
         return NextResponse.json({ error: 'Kategori tidak valid.' }, { status: 400 });
       }
       updates.category = category;
@@ -67,6 +75,10 @@ export async function PATCH(
 
     if (body.is_available !== undefined) {
       updates.is_available = Boolean(body.is_available);
+    }
+
+    if (body.sort_order !== undefined && Number.isFinite(Number(body.sort_order))) {
+      updates.sort_order = Math.round(Number(body.sort_order));
     }
 
     const { data, error } = await supabase
