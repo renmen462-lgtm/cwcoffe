@@ -21,11 +21,13 @@ const jetbrains = JetBrains_Mono({
   weight: ["400", "500", "600"],
 });
 
+const SITE_DESCRIPTION =
+  "Pesan kopi favorit 24 jam, scan QR meja, dan menu Tunjangan Produktif resmi CW Coffee & Eatery.";
+
 export const metadata: Metadata = {
   metadataBase: new URL("https://cwcoffe.vercel.app"),
   title: "CW Coffee & Eatery — #SemangatTiadaBatas • Open 24 Hours",
-  description:
-    "Aplikasi Kasir POS & Landing Page resmi CW Coffee & Eatery. Buka 24 Jam, kopi artisan, menu Tunjangan Produktif, dan pembayaran cepat.",
+  description: SITE_DESCRIPTION,
   icons: {
     icon: [
       { url: "/icon.png", type: "image/png", sizes: "512x512" },
@@ -40,24 +42,23 @@ export const metadata: Metadata = {
     url: "https://cwcoffe.vercel.app",
     siteName: "CW Coffee & Eatery",
     title: "CW Coffee & Eatery — #SemangatTiadaBatas • Open 24 Hours",
-    description:
-      "Pesan kopi favorit, scan QR meja, & nikmati menu Tunjangan Produktif CW Coffee & Eatery (Buka 24 Jam).",
+    description: SITE_DESCRIPTION,
     images: [
       {
-        url: "/images/brand/og-cw-coffee.png",
-        width: 1200,
-        height: 630,
+        url: "https://cwcoffe.vercel.app/images/brand/og-cw-coffee.jpg",
+        secureUrl: "https://cwcoffe.vercel.app/images/brand/og-cw-coffee.jpg",
+        width: 800,
+        height: 800,
         alt: "Logo Resmi CW Coffee & Eatery",
-        type: "image/png",
+        type: "image/jpeg",
       },
     ],
   },
   twitter: {
-    card: "summary_large_image",
+    card: "summary",
     title: "CW Coffee & Eatery — #SemangatTiadaBatas • Open 24 Hours",
-    description:
-      "Pesan kopi favorit, scan QR meja, & nikmati menu Tunjangan Produktif CW Coffee & Eatery (Buka 24 Jam).",
-    images: ["/images/brand/og-cw-coffee.png"],
+    description: SITE_DESCRIPTION,
+    images: ["https://cwcoffe.vercel.app/images/brand/og-cw-coffee.jpg"],
   },
 };
 
