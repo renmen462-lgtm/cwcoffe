@@ -1,0 +1,121 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { createClient } from '@/lib/supabase/server';
+import { getAdminContext } from '@/lib/auth';
+import { slugifyMenuName } from '@/lib/format';
+
+export async function GET(request: NextRequest) {
+  try {
+    const { searchParams } = new URL(request.url);
+    const search = (searchParams.get('search') ?? '').trim();
+    const category = (searchParams.get('category') ?? 'All').trim();
+    const popular = searchParams.get('popular');
+    const availableOnly = searchParams.get('available');
+    const page = Math.max(1, Number.parseInt(searchParams.get('page') ?? '1', 10) || 1);
+    const limit = Math.min(50, Math.max(1, Number.parseInt(searchParams.get('limit') ?? '8', 10) || 8));
+    const from = (page - 1) * limit;
+    const to = from + limit - 1;
+
+    const supabase = await createClient();
+    let query = supabase
+      .from('menus')
+      .select('*', { count: 'exact' })
+      .order('sort_order', { ascending: true })
+      .order('id', { ascending: true });
+
+    if (category && category !== 'All') {
+      query = query.eq('category', category);
+    }
+
+    if (popular === 'true') {
+      query = query.eq('is_popular', true);
+    }
+
+    if (availableOnly === 'true') {
+      query = query.eq('is_available', true);
+    }
+
+    if (search) {
+      query = query.or(`name.ilike.%${search}%,description.ilike.%${search}%`);
+    }
+
+    const { data, error, count } = await query.range(from, to);
+
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
+
+    const total = count ?? 0;
+    return NextResponse.json({
+      items: data ?? [],
+      total,
+      page,
+      limit,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Gagal memuat menu.';
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const { supabase, isAdmin } = await getAdminContext();
+    if (!isAdmin) {
+      return NextResponse.json(
+        { error: 'Akses ditolak. Login admin diperlukan.' },
+        { status: 401 }
+      );
+    }
+
+    const body = (await request.json()) as Record<string, unknown>;
+    const name = String(body.name ?? '').trim();
+    const category = String(body.category ?? 'Coffee').trim();
+    const description = String(body.description ?? '').trim();
+    const price = Number(body.price);
+    const image_url = String(body.image_url ?? '/images/menu/caffe-latte.jpg').trim();
+    const is_popular = Boolean(body.is_popular);
+    const is_available = body.is_available === undefined ? true : Boolean(body.is_available);
+
+    if (!name || name.length < 2) {
+      return NextResponse.json({ error: 'Nama menu minimal 2 karakter.' }, { status: 400 });
+    }
+    if (!['Coffee', 'Non-Coffee', 'Cold Drinks', 'Pastry & Food'].includes(category)) {
+      return NextResponse.json({ error: 'Kategori tidak valid.' }, { status: 400 });
+    }
+    if (!Number.isFinite(price) || price < 0) {
+      return NextResponse.json({ error: 'Harga harus berupa angka >= 0.' }, { status: 400 });
+    }
+    if (!image_url) {
+      return NextResponse.json({ error: 'Gambar menu wajib diisi.' }, { status: 400 });
+    }
+
+    const baseSlug = slugifyMenuName(name) || 'menu-cw';
+    const uniqueSlug = `${baseSlug}-${Date.now().toString(36).slice(-4)}`;
+
+    const { data, error } = await supabase
+      .from('menus')
+      .insert({
+        name,
+        slug: uniqueSlug,
+        category,
+        description: description || `Menu spesial ${name} segar setiap saat di CW Coffee.`,
+        price: Math.round(price),
+        image_url,
+        is_popular,
+        is_available,
+        sort_order: 50,
+      })
+      .select()
+      .single();
+
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
+
+    return NextResponse.json({ item: data }, { status: 201 });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Gagal menambah menu.';
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}
