@@ -29,6 +29,7 @@ import {
   VolumeX,
   CheckCircle2,
   Timer,
+  QrCode,
 } from 'lucide-react';
 import {
   DEFAULT_LANDING_CONFIG,
@@ -39,8 +40,10 @@ import {
   StoreSettings,
 } from '@/types/database';
 import { formatRupiah } from '@/lib/format';
+import { resolveMenuVariantSelection } from '@/lib/menu-options';
 import { BrandLogo } from '@/components/BrandLogo';
 import { CartDrawer, CartEntry } from '@/components/CartDrawer';
+import { MenuVariantModal } from '@/components/MenuVariantModal';
 import { ReceiptModal } from '@/components/ReceiptModal';
 import { useToast } from '@/components/ToastProvider';
 import { cwSound, useSoundMuted } from '@/lib/sound';
@@ -58,6 +61,7 @@ interface LandingClientProps {
   settings: StoreSettings;
   isAdmin: boolean;
   isStaff: boolean;
+  initialTable?: string;
 }
 
 const CATEGORY_CANVA_BANNERS: Record<
@@ -97,6 +101,7 @@ export function LandingClient({
   settings,
   isAdmin,
   isStaff,
+  initialTable = '',
 }: LandingClientProps) {
   const { showToast } = useToast();
   const cms = { ...DEFAULT_LANDING_CONFIG, ...(settings.landing_config ?? {}) };
@@ -137,6 +142,9 @@ export function LandingClient({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
   const [cart, setCart] = useState<CartEntry[]>([]);
+  const [variantPickerMenu, setVariantPickerMenu] = useState<MenuItem | null>(
+    null
+  );
   const [receiptOrder, setReceiptOrder] = useState<OrderRecord | null>(null);
 
   // Menu category + search + pagination + client-side cache
@@ -367,37 +375,104 @@ export function LandingClient({
     showToast('Daftar menu diperbarui dari Supabase.', 'info');
   };
 
-  const addToCart = (menu: MenuItem) => {
-    if (!menu.is_available) {
+  const commitCartItem = (
+    menu: MenuItem,
+    variantName: string | null,
+    addonNames: string[]
+  ) => {
+    if (!menu.is_available || (menu.stock_qty !== null && menu.stock_qty <= 0)) {
       cwSound.play('error');
       showToast(`${menu.name} sedang habis.`, 'error');
       return;
     }
+
+    const totalForMenuInCart = cart
+      .filter((e) => e.menu.id === menu.id)
+      .reduce((s, e) => s + e.quantity, 0);
+    if (menu.stock_qty !== null && totalForMenuInCart + 1 > menu.stock_qty) {
+      cwSound.play('error');
+      showToast(
+        `Stok "${menu.name}" tersisa ${menu.stock_qty} porsi.`,
+        'error'
+      );
+      return;
+    }
+
+    const resolved = resolveMenuVariantSelection(menu, variantName, addonNames);
     cwSound.play('cart');
     setCart((prev) => {
-      const existing = prev.find((e) => e.menu.id === menu.id);
+      const existing = prev.find((e) => e.cartKey === resolved.cartKey);
       if (existing) {
         return prev.map((e) =>
-          e.menu.id === menu.id ? { ...e, quantity: e.quantity + 1 } : e
+          e.cartKey === resolved.cartKey
+            ? { ...e, quantity: e.quantity + 1 }
+            : e
         );
       }
-      return [...prev, { menu, quantity: 1 }];
+      return [
+        ...prev,
+        {
+          cartKey: resolved.cartKey,
+          menu,
+          quantity: 1,
+          variantName: resolved.variantName,
+          addonNames: resolved.addonNames,
+          unitPrice: resolved.unitPrice,
+          variantLabel: resolved.variantLabel,
+        },
+      ];
     });
-    showToast(`${menu.name} ditambahkan ke keranjang.`, 'success');
-  };
-
-  const updateCartQty = (menuId: number, delta: number) => {
-    setCart((prev) =>
-      prev
-        .map((e) =>
-          e.menu.id === menuId ? { ...e, quantity: e.quantity + delta } : e
-        )
-        .filter((e) => e.quantity > 0)
+    showToast(
+      `${menu.name}${
+        resolved.variantLabel ? ` (${resolved.variantLabel})` : ''
+      } ditambahkan ke keranjang.`,
+      'success'
     );
   };
 
-  const removeCartItem = (menuId: number) => {
-    setCart((prev) => prev.filter((e) => e.menu.id !== menuId));
+  const addToCart = (menu: MenuItem) => {
+    if (!menu.is_available || (menu.stock_qty !== null && menu.stock_qty <= 0)) {
+      cwSound.play('error');
+      showToast(`${menu.name} sedang habis.`, 'error');
+      return;
+    }
+    const hasChoices =
+      (Array.isArray(menu.variants) && menu.variants.length > 0) ||
+      (Array.isArray(menu.addons) && menu.addons.length > 0);
+    if (hasChoices) {
+      cwSound.play('click');
+      setVariantPickerMenu(menu);
+      return;
+    }
+    commitCartItem(menu, null, []);
+  };
+
+  const updateCartQty = (cartKey: string, delta: number) => {
+    setCart((prev) => {
+      const target = prev.find((e) => e.cartKey === cartKey);
+      if (target && delta > 0 && target.menu.stock_qty !== null) {
+        const totalInCart = prev
+          .filter((e) => e.menu.id === target.menu.id)
+          .reduce((s, e) => s + e.quantity, 0);
+        if (totalInCart + delta > target.menu.stock_qty) {
+          cwSound.play('error');
+          showToast(
+            `Stok "${target.menu.name}" tersisa ${target.menu.stock_qty} porsi.`,
+            'error'
+          );
+          return prev;
+        }
+      }
+      return prev
+        .map((e) =>
+          e.cartKey === cartKey ? { ...e, quantity: e.quantity + delta } : e
+        )
+        .filter((e) => e.quantity > 0);
+    });
+  };
+
+  const removeCartItem = (cartKey: string) => {
+    setCart((prev) => prev.filter((e) => e.cartKey !== cartKey));
   };
 
   const totalCartItems = cart.reduce((sum, e) => sum + e.quantity, 0);
@@ -735,6 +810,12 @@ export function LandingClient({
                 <span className="px-3 py-1 rounded-full bg-[#D99B16]/20 border border-[#D99B16]/50 text-[#F3C969] text-xs font-bold tracking-wide">
                   {cms.hero_badge}
                 </span>
+                {initialTable && (
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#D99B16] text-[#07163A] text-xs font-bold shadow-sm">
+                    <QrCode className="w-3.5 h-3.5" />
+                    Memesan dari {initialTable}
+                  </span>
+                )}
               </div>
 
               <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-bold leading-[1.08] tracking-tight text-white">
@@ -881,6 +962,11 @@ export function LandingClient({
                   <span className="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full bg-[#0B2154]/90 text-[#F3C969] text-[10px] font-bold tracking-wide">
                     {item.category}
                   </span>
+                  {item.stock_qty !== null && item.stock_qty > 0 && item.stock_qty <= 5 && (
+                    <span className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-amber-500 text-[#07163A] text-[10px] font-bold">
+                      Sisa {item.stock_qty}
+                    </span>
+                  )}
                 </div>
                 <div className="p-4 flex-1 flex flex-col justify-between gap-3">
                   <div>
@@ -1066,6 +1152,21 @@ export function LandingClient({
                             </span>
                           </div>
                         )}
+                        {item.is_available &&
+                          item.stock_qty !== null &&
+                          item.stock_qty > 0 &&
+                          item.stock_qty <= 5 && (
+                            <span className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-amber-400 text-[#07163A] text-[10px] font-bold shadow-xs">
+                              Sisa {item.stock_qty}
+                            </span>
+                          )}
+                        {item.is_available &&
+                          ((item.variants?.length ?? 0) > 0 ||
+                            (item.addons?.length ?? 0) > 0) && (
+                            <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-[#0B2154]/85 text-[#F3C969] text-[10px] font-semibold">
+                              + Pilih Varian
+                            </span>
+                          )}
                       </div>
                       <div className="p-3.5 sm:p-4 flex-1 flex flex-col justify-between gap-2.5">
                         <div>
@@ -1587,9 +1688,11 @@ export function LandingClient({
       </footer>
 
       <CartDrawer
+        key={initialTable || 'default'}
         open={cartOpen}
         onClose={() => setCartOpen(false)}
         cart={cart}
+        initialTable={initialTable}
         onUpdateQty={updateCartQty}
         onRemoveItem={removeCartItem}
         onClearCart={() => setCart([])}
@@ -1597,7 +1700,15 @@ export function LandingClient({
           setReceiptOrder(order);
           setTrackCode(order.order_code);
           setTrackedOrder(order);
+          menuCacheRef.current.clear();
+          void fetchMenus(activeCategory, debouncedSearch, page, true);
         }}
+      />
+
+      <MenuVariantModal
+        menu={variantPickerMenu}
+        onClose={() => setVariantPickerMenu(null)}
+        onConfirm={commitCartItem}
       />
 
       <ReceiptModal

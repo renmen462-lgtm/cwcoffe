@@ -5,6 +5,16 @@ export type MenuCategory =
   | 'Pastry & Food'
   | 'Eatery & Food';
 
+export interface MenuVariantOption {
+  name: string;
+  price_delta: number;
+}
+
+export interface MenuAddonOption {
+  name: string;
+  price: number;
+}
+
 export interface MenuItem {
   id: number;
   name: string;
@@ -16,6 +26,9 @@ export interface MenuItem {
   is_popular: boolean;
   is_available: boolean;
   sort_order: number;
+  variants: MenuVariantOption[];
+  addons: MenuAddonOption[];
+  stock_qty: number | null;
   created_at: string;
   updated_at: string;
 }
@@ -25,9 +38,36 @@ export interface OrderItem {
   order_id?: number;
   menu_id: number | null;
   menu_name: string;
+  variant_label?: string | null;
   unit_price: number;
   quantity: number;
   line_total: number;
+}
+
+export interface SalesAnalyticsData {
+  totals: {
+    days: number;
+    totalRevenue: number;
+    paidOrders: number;
+    avgOrderValue: number;
+    pendingOrders: number;
+  };
+  hourly: {
+    hour: number;
+    label: string;
+    ordersCount: number;
+    revenue: number;
+  }[];
+  topMenus: {
+    menuName: string;
+    qtySold: number;
+    revenue: number;
+  }[];
+  paymentMethods: {
+    method: string;
+    ordersCount: number;
+    revenue: number;
+  }[];
 }
 
 export type PrepStatus = 'QUEUED' | 'PREPARING' | 'READY';

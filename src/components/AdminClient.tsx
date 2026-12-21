@@ -33,6 +33,9 @@ import {
   CheckCircle2,
   ArrowUp,
   ArrowDown,
+  BarChart3,
+  QrCode,
+  ChefHat,
 } from 'lucide-react';
 import {
   CashierShift,
@@ -40,17 +43,22 @@ import {
   DEFAULT_LANDING_CONFIG,
   LandingConfig,
   MENU_CATEGORIES,
+  MenuAddonOption,
   MenuCategory,
   MenuCategoryFilter,
   MenuItem,
+  MenuVariantOption,
   OrderRecord,
   PromoItem,
+  SalesAnalyticsData,
   StaffUserItem,
   StoreSettings,
 } from '@/types/database';
 import { formatJakartaDateTime, formatRupiah } from '@/lib/format';
 import { BrandLogo } from '@/components/BrandLogo';
 import { ReceiptModal } from '@/components/ReceiptModal';
+import { AdminQrTablesPanel } from '@/components/AdminQrTablesPanel';
+import { AdminAnalyticsPanel } from '@/components/AdminAnalyticsPanel';
 import { useToast } from '@/components/ToastProvider';
 import { createClient } from '@/lib/supabase/client';
 import { cwSound } from '@/lib/sound';
@@ -90,7 +98,15 @@ const IMAGE_PRESETS = [
   { label: 'Chocolate Croissant', url: '/images/menu/chocolate-croissant.webp' },
 ];
 
-type AdminTab = 'menus' | 'landing' | 'users' | 'orders' | 'promos' | 'inbox';
+type AdminTab =
+  | 'menus'
+  | 'analytics'
+  | 'qrmenu'
+  | 'landing'
+  | 'users'
+  | 'orders'
+  | 'promos'
+  | 'inbox';
 
 export function AdminClient({
   initialMenus,
@@ -142,6 +158,9 @@ export function AdminClient({
   );
   const [formPopular, setFormPopular] = useState(false);
   const [formAvailable, setFormAvailable] = useState(true);
+  const [formStockQty, setFormStockQty] = useState('');
+  const [formVariants, setFormVariants] = useState<MenuVariantOption[]>([]);
+  const [formAddons, setFormAddons] = useState<MenuAddonOption[]>([]);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [savingMenu, setSavingMenu] = useState(false);
 
@@ -213,6 +232,12 @@ export function AdminClient({
   const [uploadingQris, setUploadingQris] = useState(false);
   const [newPassword, setNewPassword] = useState('');
   const [savingPassword, setSavingPassword] = useState(false);
+
+  // 7. ANALYTICS STATE (Lazy-loaded on tab click/hover)
+  const [analytics, setAnalytics] = useState<SalesAnalyticsData | null>(null);
+  const [analyticsDays, setAnalyticsDays] = useState(7);
+  const [loadingAnalytics, setLoadingAnalytics] = useState(false);
+  const analyticsLoadedRef = useRef(false);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -449,6 +474,32 @@ export function AdminClient({
     }
   }, [showToast]);
 
+  const fetchAnalytics = useCallback(
+    async (targetDays = analyticsDays) => {
+      analyticsLoadedRef.current = true;
+      setLoadingAnalytics(true);
+      try {
+        const res = await fetch(`/api/analytics?days=${targetDays}`);
+        const data = (await res.json()) as {
+          analytics?: SalesAnalyticsData;
+          error?: string;
+        };
+        if (!res.ok || !data.analytics) {
+          throw new Error(data.error ?? 'Gagal memuat analitik.');
+        }
+        setAnalytics(data.analytics);
+      } catch (err) {
+        showToast(
+          err instanceof Error ? err.message : 'Gagal memuat analitik.',
+          'error'
+        );
+      } finally {
+        setLoadingAnalytics(false);
+      }
+    },
+    [analyticsDays, showToast]
+  );
+
   const warmTabData = (tabId: AdminTab) => {
     if (tabId === 'users' && !usersLoadedRef.current) {
       void fetchStaffUsers();
@@ -458,6 +509,8 @@ export function AdminClient({
       void fetchPromos();
     } else if (tabId === 'inbox' && !inboxLoadedRef.current) {
       void fetchMessages();
+    } else if (tabId === 'analytics' && !analyticsLoadedRef.current) {
+      void fetchAnalytics(analyticsDays);
     }
   };
 
@@ -485,6 +538,9 @@ export function AdminClient({
     setFormImageUrl('/images/menu/kopi-susu-sahabat.webp');
     setFormPopular(false);
     setFormAvailable(true);
+    setFormStockQty('');
+    setFormVariants([]);
+    setFormAddons([]);
     setMenuModalOpen(true);
   };
 
@@ -498,6 +554,9 @@ export function AdminClient({
     setFormImageUrl(menu.image_url);
     setFormPopular(menu.is_popular);
     setFormAvailable(menu.is_available);
+    setFormStockQty(menu.stock_qty === null || menu.stock_qty === undefined ? '' : String(menu.stock_qty));
+    setFormVariants(Array.isArray(menu.variants) ? menu.variants : []);
+    setFormAddons(Array.isArray(menu.addons) ? menu.addons : []);
     setMenuModalOpen(true);
   };
 
@@ -511,6 +570,9 @@ export function AdminClient({
     setFormImageUrl(menu.image_url);
     setFormPopular(false);
     setFormAvailable(true);
+    setFormStockQty(menu.stock_qty === null || menu.stock_qty === undefined ? '' : String(menu.stock_qty));
+    setFormVariants(Array.isArray(menu.variants) ? menu.variants : []);
+    setFormAddons(Array.isArray(menu.addons) ? menu.addons : []);
     setMenuModalOpen(true);
   };
 
@@ -543,6 +605,10 @@ export function AdminClient({
 
     setSavingMenu(true);
     try {
+      const trimmedStock = formStockQty.trim();
+      const parsedStock =
+        trimmedStock === '' ? null : Math.max(0, Math.round(Number(trimmedStock) || 0));
+
       const payload = {
         name: formName.trim(),
         category: formCategory,
@@ -551,7 +617,10 @@ export function AdminClient({
         sort_order: Math.round(Number(formSortOrder) || 10),
         image_url: formImageUrl.trim(),
         is_popular: formPopular,
-        is_available: formAvailable,
+        is_available: parsedStock === 0 ? false : formAvailable,
+        stock_qty: parsedStock,
+        variants: formVariants.filter((v) => v.name.trim() !== ''),
+        addons: formAddons.filter((a) => a.name.trim() !== ''),
       };
 
       if (editingMenu) {
@@ -1035,7 +1104,7 @@ export function AdminClient({
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F4F7FA] text-[#0B2154]">
-      <header className="sticky top-0 z-30 bg-[#0B2154] text-white border-b border-[#D99B16]/30">
+      <header className="no-print sticky top-0 z-30 bg-[#0B2154] text-white border-b border-[#D99B16]/30">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <Link href="/">
@@ -1048,6 +1117,13 @@ export function AdminClient({
           </div>
 
           <div className="flex items-center gap-2">
+            <Link
+              href="/dapur"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold transition-colors"
+            >
+              <ChefHat className="w-3.5 h-3.5 text-[#F3C969]" />
+              <span className="hidden sm:inline">Layar Dapur</span>
+            </Link>
             <Link
               href="/"
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold transition-colors"
@@ -1077,7 +1153,7 @@ export function AdminClient({
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
         {/* Compact 3-Column Metrics Grid */}
-        <section className="grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-5">
+        <section className="no-print grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-5">
           <div className="col-span-2 md:col-span-1 bg-white rounded-2xl border border-[#DCE4EE] p-4 sm:p-5 shadow-xs">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-[#52627A]">
@@ -1134,9 +1210,11 @@ export function AdminClient({
         </section>
 
         {/* Full Control Navigation Tabs */}
-        <div className="flex items-center gap-2 overflow-x-auto bg-white p-2.5 rounded-2xl border border-[#DCE4EE] shadow-xs no-scrollbar">
+        <div className="no-print flex items-center gap-2 overflow-x-auto bg-white p-2.5 rounded-2xl border border-[#DCE4EE] shadow-xs no-scrollbar">
           {[
             { id: 'menus' as const, label: 'Kelola Menu', icon: Coffee },
+            { id: 'analytics' as const, label: 'Analitik 24J', icon: BarChart3 },
+            { id: 'qrmenu' as const, label: 'QR Meja', icon: QrCode },
             { id: 'landing' as const, label: 'Editor Landing Page', icon: LayoutTemplate },
             { id: 'users' as const, label: 'Login & Akun Admin', icon: Users },
             { id: 'orders' as const, label: 'Transaksi & Shift 24J', icon: ShoppingBag },
@@ -1325,25 +1403,50 @@ export function AdminClient({
                           {formatRupiah(menu.price)}
                         </td>
                         <td className="py-3 px-2 sm:px-3">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleQuickMenuPatch(
-                                menu,
-                                { is_available: !menu.is_available },
-                                `${menu.name} sekarang ${
-                                  !menu.is_available ? 'Tersedia' : 'Habis'
-                                }`
-                              )
-                            }
-                            className={`px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer transition-colors ${
-                              menu.is_available
-                                ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
-                                : 'bg-red-100 text-red-700 hover:bg-red-200'
-                            }`}
-                          >
-                            {menu.is_available ? 'Tersedia' : 'Habis'}
-                          </button>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleQuickMenuPatch(
+                                  menu,
+                                  { is_available: !menu.is_available },
+                                  `${menu.name} sekarang ${
+                                    !menu.is_available ? 'Tersedia' : 'Habis'
+                                  }`
+                                )
+                              }
+                              className={`px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer transition-colors ${
+                                menu.is_available
+                                  ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
+                                  : 'bg-red-100 text-red-700 hover:bg-red-200'
+                              }`}
+                            >
+                              {menu.is_available ? 'Tersedia' : 'Habis'}
+                            </button>
+                            {menu.stock_qty !== null && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleQuickMenuPatch(
+                                    menu,
+                                    {
+                                      stock_qty: menu.stock_qty! + 10,
+                                      is_available: true,
+                                    },
+                                    `Stok ${menu.name} ditambah +10`
+                                  )
+                                }
+                                title="Klik untuk tambah +10 stok cepat"
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold cursor-pointer ${
+                                  menu.stock_qty <= 5
+                                    ? 'bg-amber-100 text-amber-800'
+                                    : 'bg-slate-100 text-[#0B2154]'
+                                }`}
+                              >
+                                Stok: {menu.stock_qty} (+10)
+                              </button>
+                            )}
+                          </div>
                         </td>
                         <td className="py-3 px-2 sm:px-3">
                           <div className="flex items-center justify-end gap-1.5">
@@ -1458,6 +1561,42 @@ export function AdminClient({
                   </div>
                 </div>
               )}
+            </motion.section>
+          )}
+
+          {/* TAB: ANALITIK 24 JAM & REKAP PDF */}
+          {activeTab === 'analytics' && (
+            <motion.section
+              key="admin-analytics"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.2 }}
+            >
+              <AdminAnalyticsPanel
+                analytics={analytics}
+                loading={loadingAnalytics}
+                days={analyticsDays}
+                onChangeDays={(d) => {
+                  setAnalyticsDays(d);
+                  void fetchAnalytics(d);
+                }}
+                onRefresh={() => void fetchAnalytics(analyticsDays)}
+                storeName={settings.store_name}
+              />
+            </motion.section>
+          )}
+
+          {/* TAB: GENERATOR QR CODE MEJA */}
+          {activeTab === 'qrmenu' && (
+            <motion.section
+              key="admin-qrmenu"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.2 }}
+            >
+              <AdminQrTablesPanel />
             </motion.section>
           )}
 
@@ -2899,6 +3038,200 @@ export function AdminClient({
                     placeholder="Deskripsi cita rasa menu..."
                     className="w-full px-3.5 py-2 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-sm"
                   />
+                </div>
+
+                {/* Kuota Stok Harian */}
+                <div className="p-3.5 rounded-2xl bg-[#F4F7FA] border border-[#DCE4EE] space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="text-xs font-semibold text-[#0B2154]">
+                      Kuota Stok Harian (Kosongkan = Unlimited)
+                    </label>
+                    <div className="flex gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setFormStockQty('')}
+                        className="px-2 py-0.5 rounded bg-white border border-[#DCE4EE] text-[10px] font-semibold cursor-pointer"
+                      >
+                        Unlimited
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setFormStockQty('15')}
+                        className="px-2 py-0.5 rounded bg-white border border-[#DCE4EE] text-[10px] font-semibold cursor-pointer"
+                      >
+                        15
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setFormStockQty('25')}
+                        className="px-2 py-0.5 rounded bg-white border border-[#DCE4EE] text-[10px] font-semibold cursor-pointer"
+                      >
+                        25
+                      </button>
+                    </div>
+                  </div>
+                  <input
+                    type="number"
+                    min={0}
+                    value={formStockQty}
+                    onChange={(e) => setFormStockQty(e.target.value)}
+                    placeholder="Unlimited (tidak dibatasi)"
+                    className="w-full px-3.5 py-2 rounded-xl bg-white border border-[#DCE4EE] font-mono text-sm"
+                  />
+                </div>
+
+                {/* Varian Menu */}
+                <div className="p-3.5 rounded-2xl bg-[#F4F7FA] border border-[#DCE4EE] space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-[#0B2154]">
+                      Varian Ukuran / Suhu (Opsional)
+                    </span>
+                    <div className="flex gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setFormVariants([
+                            { name: 'Iced (Regular)', price_delta: 0 },
+                            { name: 'Hot (Regular)', price_delta: 0 },
+                            { name: 'Iced (Large)', price_delta: 5000 },
+                          ])
+                        }
+                        className="px-2 py-1 rounded-lg bg-white border border-[#DCE4EE] text-[10px] font-bold text-[#0B2154] cursor-pointer"
+                      >
+                        + Preset Kopi
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setFormVariants((prev) => [
+                            ...prev,
+                            { name: '', price_delta: 0 },
+                          ])
+                        }
+                        className="px-2 py-1 rounded-lg bg-[#0B2154] text-white text-[10px] font-bold cursor-pointer"
+                      >
+                        + Varian
+                      </button>
+                    </div>
+                  </div>
+                  {formVariants.map((v, idx) => (
+                    <div key={idx} className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={v.name}
+                        onChange={(e) =>
+                          setFormVariants((prev) =>
+                            prev.map((x, i) =>
+                              i === idx ? { ...x, name: e.target.value } : x
+                            )
+                          )
+                        }
+                        placeholder="Misal: Iced (Large)"
+                        className="flex-1 px-2.5 py-1.5 rounded-lg bg-white border border-[#DCE4EE] text-xs"
+                      />
+                      <input
+                        type="number"
+                        step={500}
+                        value={v.price_delta}
+                        onChange={(e) =>
+                          setFormVariants((prev) =>
+                            prev.map((x, i) =>
+                              i === idx
+                                ? { ...x, price_delta: Number(e.target.value) || 0 }
+                                : x
+                            )
+                          )
+                        }
+                        placeholder="+Rp"
+                        className="w-24 px-2.5 py-1.5 rounded-lg bg-white border border-[#DCE4EE] font-mono text-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setFormVariants((prev) => prev.filter((_, i) => i !== idx))
+                        }
+                        className="p-1 text-red-700 cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Addons / Modifier */}
+                <div className="p-3.5 rounded-2xl bg-[#F4F7FA] border border-[#DCE4EE] space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-[#0B2154]">
+                      Tambahan / Addon (Opsional)
+                    </span>
+                    <div className="flex gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setFormAddons([
+                            { name: 'Less Sugar', price: 0 },
+                            { name: 'Extra Espresso Shot', price: 5000 },
+                            { name: 'Oat Milk', price: 7000 },
+                          ])
+                        }
+                        className="px-2 py-1 rounded-lg bg-white border border-[#DCE4EE] text-[10px] font-bold text-[#0B2154] cursor-pointer"
+                      >
+                        + Preset Addon
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setFormAddons((prev) => [...prev, { name: '', price: 0 }])
+                        }
+                        className="px-2 py-1 rounded-lg bg-[#0B2154] text-white text-[10px] font-bold cursor-pointer"
+                      >
+                        + Addon
+                      </button>
+                    </div>
+                  </div>
+                  {formAddons.map((a, idx) => (
+                    <div key={idx} className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={a.name}
+                        onChange={(e) =>
+                          setFormAddons((prev) =>
+                            prev.map((x, i) =>
+                              i === idx ? { ...x, name: e.target.value } : x
+                            )
+                          )
+                        }
+                        placeholder="Misal: Extra Shot"
+                        className="flex-1 px-2.5 py-1.5 rounded-lg bg-white border border-[#DCE4EE] text-xs"
+                      />
+                      <input
+                        type="number"
+                        min={0}
+                        step={500}
+                        value={a.price}
+                        onChange={(e) =>
+                          setFormAddons((prev) =>
+                            prev.map((x, i) =>
+                              i === idx
+                                ? { ...x, price: Number(e.target.value) || 0 }
+                                : x
+                            )
+                          )
+                        }
+                        placeholder="Rp"
+                        className="w-24 px-2.5 py-1.5 rounded-lg bg-white border border-[#DCE4EE] font-mono text-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setFormAddons((prev) => prev.filter((_, i) => i !== idx))
+                        }
+                        className="p-1 text-red-700 cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ))}
                 </div>
 
                 <div className="flex items-center gap-6 pt-1">

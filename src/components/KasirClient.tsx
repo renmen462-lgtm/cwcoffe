@@ -38,7 +38,9 @@ import {
   StoreSettings,
 } from '@/types/database';
 import { formatJakartaTimeShort, formatRupiah } from '@/lib/format';
+import { resolveMenuVariantSelection } from '@/lib/menu-options';
 import { BrandLogo } from '@/components/BrandLogo';
+import { MenuVariantModal } from '@/components/MenuVariantModal';
 import { ReceiptModal } from '@/components/ReceiptModal';
 import { useToast } from '@/components/ToastProvider';
 import { createClient } from '@/lib/supabase/client';
@@ -55,8 +57,13 @@ interface KasirClientProps {
 }
 
 interface BillLine {
+  cartKey: string;
   menu: MenuItem;
   quantity: number;
+  variantName: string | null;
+  addonNames: string[];
+  unitPrice: number;
+  variantLabel: string | null;
 }
 
 export function KasirClient({
@@ -134,6 +141,9 @@ export function KasirClient({
   );
   const [cashReceivedInput, setCashReceivedInput] = useState<string>('');
   const [processingPayment, setProcessingPayment] = useState(false);
+  const [variantPickerMenu, setVariantPickerMenu] = useState<MenuItem | null>(
+    null
+  );
   const [receiptOrder, setReceiptOrder] = useState<OrderRecord | null>(null);
   const [confirmCancelOrder, setConfirmCancelOrder] = useState<OrderRecord | null>(null);
   const [cancellingId, setCancellingId] = useState<number | null>(null);
@@ -324,40 +334,102 @@ export function KasirClient({
     }
   };
 
-  const addMenuToBill = (menu: MenuItem) => {
-    if (!menu.is_available) {
+  const commitMenuToBill = (
+    menu: MenuItem,
+    variantName: string | null,
+    addonNames: string[]
+  ) => {
+    if (!menu.is_available || (menu.stock_qty !== null && menu.stock_qty <= 0)) {
       cwSound.play('error');
       showToast(`${menu.name} sedang ditandai Habis.`, 'error');
       return;
     }
+
+    const totalForMenu = walkInLines
+      .filter((l) => l.menu.id === menu.id)
+      .reduce((s, l) => s + l.quantity, 0);
+    if (menu.stock_qty !== null && totalForMenu + 1 > menu.stock_qty) {
+      cwSound.play('error');
+      showToast(
+        `Stok "${menu.name}" tersisa ${menu.stock_qty} porsi.`,
+        'error'
+      );
+      return;
+    }
+
+    const resolved = resolveMenuVariantSelection(menu, variantName, addonNames);
     cwSound.play('cart');
     if (selectedPending) {
       setSelectedPending(null);
     }
     setWalkInLines((prev) => {
-      const found = prev.find((l) => l.menu.id === menu.id);
+      const found = prev.find((l) => l.cartKey === resolved.cartKey);
       if (found) {
         return prev.map((l) =>
-          l.menu.id === menu.id ? { ...l, quantity: l.quantity + 1 } : l
+          l.cartKey === resolved.cartKey
+            ? { ...l, quantity: l.quantity + 1 }
+            : l
         );
       }
-      return [...prev, { menu, quantity: 1 }];
+      return [
+        ...prev,
+        {
+          cartKey: resolved.cartKey,
+          menu,
+          quantity: 1,
+          variantName: resolved.variantName,
+          addonNames: resolved.addonNames,
+          unitPrice: resolved.unitPrice,
+          variantLabel: resolved.variantLabel,
+        },
+      ];
     });
   };
 
-  const updateWalkInQty = (menuId: number, delta: number) => {
+  const addMenuToBill = (menu: MenuItem) => {
+    if (!menu.is_available || (menu.stock_qty !== null && menu.stock_qty <= 0)) {
+      cwSound.play('error');
+      showToast(`${menu.name} sedang ditandai Habis.`, 'error');
+      return;
+    }
+    const hasChoices =
+      (Array.isArray(menu.variants) && menu.variants.length > 0) ||
+      (Array.isArray(menu.addons) && menu.addons.length > 0);
+    if (hasChoices) {
+      cwSound.play('click');
+      setVariantPickerMenu(menu);
+      return;
+    }
+    commitMenuToBill(menu, null, []);
+  };
+
+  const updateWalkInQty = (cartKey: string, delta: number) => {
     cwSound.play('click');
-    setWalkInLines((prev) =>
-      prev
+    setWalkInLines((prev) => {
+      const target = prev.find((l) => l.cartKey === cartKey);
+      if (target && delta > 0 && target.menu.stock_qty !== null) {
+        const totalInBill = prev
+          .filter((l) => l.menu.id === target.menu.id)
+          .reduce((s, l) => s + l.quantity, 0);
+        if (totalInBill + delta > target.menu.stock_qty) {
+          cwSound.play('error');
+          showToast(
+            `Stok "${target.menu.name}" tersisa ${target.menu.stock_qty} porsi.`,
+            'error'
+          );
+          return prev;
+        }
+      }
+      return prev
         .map((l) =>
-          l.menu.id === menuId ? { ...l, quantity: l.quantity + delta } : l
+          l.cartKey === cartKey ? { ...l, quantity: l.quantity + delta } : l
         )
-        .filter((l) => l.quantity > 0)
-    );
+        .filter((l) => l.quantity > 0);
+    });
   };
 
   const walkInSubtotal = walkInLines.reduce(
-    (sum, l) => sum + l.menu.price * l.quantity,
+    (sum, l) => sum + l.unitPrice * l.quantity,
     0
   );
 
@@ -469,6 +541,8 @@ export function KasirClient({
             items: walkInLines.map((l) => ({
               menu_id: Number(l.menu.id),
               quantity: Number(l.quantity),
+              variant_name: l.variantName,
+              addon_names: l.addonNames,
             })),
           }),
         });
@@ -486,6 +560,8 @@ export function KasirClient({
         setCashReceivedInput('');
         setPrepOrders((prev) => [data.order!, ...prev]);
         setReceiptOrder(data.order);
+        menuCacheRef.current.clear();
+        void loadMenus(category, debouncedSearch, true);
         cwSound.play('success');
         showToast(`Transaksi ${data.order.order_code} berhasil dibayar!`, 'success');
       }
@@ -544,7 +620,9 @@ export function KasirClient({
       if (selectedPending?.id === confirmCancelOrder.id) {
         setSelectedPending(null);
       }
-      showToast(`Pesanan ${confirmCancelOrder.order_code} dibatalkan.`, 'info');
+      menuCacheRef.current.clear();
+      void loadMenus(category, debouncedSearch, true);
+      showToast(`Pesanan ${confirmCancelOrder.order_code} dibatalkan (stok dikembalikan).`, 'info');
       setConfirmCancelOrder(null);
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Gagal membatalkan.', 'error');
@@ -595,6 +673,15 @@ export function KasirClient({
                 <Volume2 className="w-4 h-4 text-[#F3C969]" />
               )}
             </button>
+
+            <Link
+              href="/dapur"
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold transition-colors"
+              title="Buka Layar Monitor Dapur / Barista"
+            >
+              <ChefHat className="w-3.5 h-3.5 text-[#F3C969]" />
+              <span className="hidden sm:inline">Layar Dapur</span>
+            </Link>
 
             <Link
               href="/"
@@ -797,6 +884,11 @@ export function KasirClient({
                               Habis
                             </span>
                           )}
+                          {item.is_available && item.stock_qty !== null && (
+                            <span className="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-amber-400 text-[#07163A] text-[10px] font-bold">
+                              Stok: {item.stock_qty}
+                            </span>
+                          )}
                         </div>
                         <div className="p-3 flex-1 flex flex-col justify-between gap-1.5">
                           <div>
@@ -865,7 +957,12 @@ export function KasirClient({
                         </p>
                         <p className="text-xs text-[#52627A]">
                           {(order.order_items ?? [])
-                            .map((i) => `${i.menu_name} x${i.quantity}`)
+                            .map(
+                              (i) =>
+                                `${i.menu_name}${
+                                  i.variant_label ? ` (${i.variant_label})` : ''
+                                } x${i.quantity}`
+                            )
                             .join(', ')}
                         </p>
                       </div>
@@ -943,7 +1040,12 @@ export function KasirClient({
                         </p>
                         <p className="text-xs text-[#52627A]">
                           {(order.order_items ?? [])
-                            .map((i) => `${i.menu_name} x${i.quantity}`)
+                            .map(
+                              (i) =>
+                                `${i.menu_name}${
+                                  i.variant_label ? ` (${i.variant_label})` : ''
+                                } x${i.quantity}`
+                            )
                             .join(', ')}
                         </p>
                       </div>
@@ -1019,6 +1121,11 @@ export function KasirClient({
                   >
                     <div>
                       <p className="font-semibold text-[#0B2154]">{item.menu_name}</p>
+                      {item.variant_label && (
+                        <p className="text-[10px] text-[#B8820E] font-semibold">
+                          {item.variant_label}
+                        </p>
+                      )}
                       <p className="font-mono text-[#52627A]">
                         {item.quantity} x {formatRupiah(item.unit_price)}
                       </p>
@@ -1035,21 +1142,26 @@ export function KasirClient({
               ) : (
                 walkInLines.map((line) => (
                   <div
-                    key={line.menu.id}
+                    key={line.cartKey}
                     className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-[#F4F7FA] border border-[#DCE4EE] text-xs"
                   >
                     <div className="min-w-0 flex-1">
                       <p className="font-semibold text-[#0B2154] truncate">
                         {line.menu.name}
                       </p>
+                      {line.variantLabel && (
+                        <p className="text-[10px] text-[#52627A] truncate">
+                          {line.variantLabel}
+                        </p>
+                      )}
                       <p className="font-mono text-[#B8820E] font-bold">
-                        {formatRupiah(line.menu.price)}
+                        {formatRupiah(line.unitPrice)}
                       </p>
                     </div>
                     <div className="flex items-center gap-1">
                       <button
                         type="button"
-                        onClick={() => updateWalkInQty(line.menu.id, -1)}
+                        onClick={() => updateWalkInQty(line.cartKey, -1)}
                         className="w-6 h-6 rounded-lg bg-white border border-[#DCE4EE] flex items-center justify-center cursor-pointer"
                       >
                         <Minus className="w-3 h-3" />
@@ -1059,14 +1171,16 @@ export function KasirClient({
                       </span>
                       <button
                         type="button"
-                        onClick={() => updateWalkInQty(line.menu.id, 1)}
+                        onClick={() => updateWalkInQty(line.cartKey, 1)}
                         className="w-6 h-6 rounded-lg bg-[#0B2154] text-white flex items-center justify-center cursor-pointer"
                       >
                         <Plus className="w-3 h-3" />
                       </button>
                       <button
                         type="button"
-                        onClick={() => updateWalkInQty(line.menu.id, -line.quantity)}
+                        onClick={() =>
+                          updateWalkInQty(line.cartKey, -line.quantity)
+                        }
                         className="w-6 h-6 rounded-lg text-red-600 hover:bg-red-50 flex items-center justify-center cursor-pointer"
                       >
                         <Trash2 className="w-3 h-3" />
@@ -1448,6 +1562,12 @@ export function KasirClient({
           </div>
         )}
       </AnimatePresence>
+
+      <MenuVariantModal
+        menu={variantPickerMenu}
+        onClose={() => setVariantPickerMenu(null)}
+        onConfirm={commitMenuToBill}
+      />
 
       <ReceiptModal
         order={receiptOrder}

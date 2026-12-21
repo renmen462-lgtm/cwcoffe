@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { getAdminContext } from '@/lib/auth';
+import { invalidateMenuCache } from '@/lib/cache';
 
 export async function GET(request: NextRequest) {
   try {
@@ -96,6 +97,13 @@ export async function POST(request: NextRequest) {
     const items = rawItems.map((it: Record<string, unknown>) => ({
       menu_id: Number(it.menu_id),
       quantity: Number(it.quantity),
+      variant_name:
+        typeof it.variant_name === 'string' && it.variant_name.trim()
+          ? it.variant_name.trim()
+          : null,
+      addon_names: Array.isArray(it.addon_names)
+        ? it.addon_names.map((x) => String(x).trim()).filter(Boolean)
+        : [],
     }));
 
     if (items.length === 0) {
@@ -130,6 +138,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: error.message }, { status: 400 });
       }
 
+      invalidateMenuCache();
       return NextResponse.json({ order: data }, { status: 201 });
     }
 
@@ -147,6 +156,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
 
+    invalidateMenuCache();
     return NextResponse.json({ order: data }, { status: 201 });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Gagal memproses pesanan.';

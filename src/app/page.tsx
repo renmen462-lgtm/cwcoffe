@@ -6,13 +6,19 @@ import {
   getCachedPopularMenus,
   getCachedStoreSettings,
 } from '@/lib/cache';
+import { sanitizeTableParam } from '@/lib/menu-options';
 import { LandingClient } from '@/components/LandingClient';
 
-export default async function HomePage() {
-  const cookieStore = await cookies();
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ table?: string }>;
+}) {
+  const [cookieStore, params] = await Promise.all([cookies(), searchParams]);
   const hasSessionCookie = cookieStore
     .getAll()
     .some((cookie) => cookie.name.startsWith('sb-'));
+  const initialTable = sanitizeTableParam(params.table ?? null);
 
   const [menusRes, initialPopular, settings, authCtx] = await Promise.all([
     getCachedMenusPage({ category: 'All', search: '', page: 1, limit: 8 }),
@@ -31,6 +37,7 @@ export default async function HomePage() {
       settings={settings}
       isAdmin={authCtx.isAdmin}
       isStaff={authCtx.isStaff}
+      initialTable={initialTable}
     />
   );
 }

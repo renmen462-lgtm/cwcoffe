@@ -3,6 +3,11 @@ import { createClient } from '@/lib/supabase/server';
 import { getAdminContext } from '@/lib/auth';
 import { slugifyMenuName } from '@/lib/format';
 import { getCachedMenusPage, invalidateMenuCache } from '@/lib/cache';
+import {
+  parseNullableStock,
+  sanitizeAddons,
+  sanitizeVariants,
+} from '@/lib/menu-options';
 
 const VALID_CATEGORIES = new Set([
   'Coffee',
@@ -111,6 +116,10 @@ export async function POST(request: NextRequest) {
     const sort_order = Number.isFinite(Number(body.sort_order))
       ? Math.round(Number(body.sort_order))
       : 20;
+    const variants = sanitizeVariants(body.variants);
+    const addons = sanitizeAddons(body.addons);
+    const stock_qty = parseNullableStock(body.stock_qty);
+    const finalAvailable = stock_qty === 0 ? false : is_available;
 
     if (!name || name.length < 2) {
       return NextResponse.json(
@@ -151,8 +160,11 @@ export async function POST(request: NextRequest) {
         price: Math.round(price),
         image_url,
         is_popular,
-        is_available,
+        is_available: finalAvailable,
         sort_order,
+        variants,
+        addons,
+        stock_qty,
       })
       .select()
       .single();

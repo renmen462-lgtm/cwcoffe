@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminContext } from '@/lib/auth';
 import { invalidateMenuCache } from '@/lib/cache';
+import {
+  parseNullableStock,
+  sanitizeAddons,
+  sanitizeVariants,
+} from '@/lib/menu-options';
 
 const VALID_CATEGORIES = new Set([
   'Coffee',
@@ -80,6 +85,24 @@ export async function PATCH(
 
     if (body.sort_order !== undefined && Number.isFinite(Number(body.sort_order))) {
       updates.sort_order = Math.round(Number(body.sort_order));
+    }
+
+    if (body.variants !== undefined) {
+      updates.variants = sanitizeVariants(body.variants);
+    }
+
+    if (body.addons !== undefined) {
+      updates.addons = sanitizeAddons(body.addons);
+    }
+
+    if (body.stock_qty !== undefined) {
+      const parsedStock = parseNullableStock(body.stock_qty);
+      updates.stock_qty = parsedStock;
+      if (parsedStock === 0) {
+        updates.is_available = false;
+      } else if (parsedStock !== null && parsedStock > 0 && body.is_available === undefined) {
+        updates.is_available = true;
+      }
     }
 
     const { data, error } = await supabase

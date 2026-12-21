@@ -38,7 +38,10 @@ export function ReceiptModal({
       })`,
       '--------------------------------',
       ...lineItems.map(
-        (it) => `${it.menu_name} x${it.quantity} = ${formatRupiah(it.line_total)}`
+        (it) =>
+          `${it.menu_name}${
+            it.variant_label ? ` (${it.variant_label})` : ''
+          } x${it.quantity} = ${formatRupiah(it.line_total)}`
       ),
       '--------------------------------',
       ...(order.discount_amount > 0
@@ -147,6 +150,11 @@ export function ReceiptModal({
                 >
                   <div>
                     <p className="font-semibold text-[#0B2154]">{item.menu_name}</p>
+                    {item.variant_label && (
+                      <p className="text-[11px] font-medium text-[#B8820E]">
+                        {item.variant_label}
+                      </p>
+                    )}
                     <p className="text-[#52627A] font-mono">
                       {item.quantity} x {formatRupiah(item.unit_price)}
                     </p>

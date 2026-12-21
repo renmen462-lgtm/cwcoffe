@@ -174,7 +174,7 @@
 ---
 
 ### Status Arsitektur & Lingkungan Aktif
-- **Status Fase:** Revisi v2.1 selesai diterapkan — Optimasi Performa Tinggi: Konversi aset ke WebP ringan (`27.97 MB -> 1.53 MB`), region Vercel Singapore (`sin1`), multi-layer `unstable_cache` + `revalidateTag`, instant route skeletons (`loading.tsx`), single-RPC dashboard summary, pagination Admin & Landing, prefetching, dan lazy-load tab Admin.
+- **Status Fase:** Revisi v3.0 selesai diterapkan — 5 Fitur Lengkap: QR Code Meja Otomatis (`/?table=...` + generator SVG cetak Admin), Varian & Addon Per Item (validasi harga server-side), Layar Monitor Dapur / Barista (`/dapur` real-time), Kontrol Stok Harian Atomik (auto-deduct, auto-restock batal, batas antrean), serta Analitik Jam Sibuk 24 Jam, Menu Terlaris & Cetak PDF.
 - **Akun GitHub Aktif:** `renmen462-lgtm` (`renmen462@gmail.com`), repo `cwcoffe` (`Public`).
 - **Database, Storage & Edge Functions Aktif:**
   - Full Supabase `cw-coffee` (`fmdkhqbzmdfupvhtlvfp`) di **Region Singapore (`ap-southeast-1`)**.
@@ -182,8 +182,8 @@
   - **Supabase Realtime** aktif pada `public.orders` untuk bel notifikasi order masuk real-time di `/kasir`.
 - **Role & Autentikasi:**
   - `super_admin` (`admin@cwcoffee.id`): Hak penuh atas semua modul, termasuk manajemen akun staf/admin (dengan pengaman minimal 1 Super Admin aktif) dan hapus transaksi.
-  - `admin`: Hak penuh menu, harga, gambar, Landing Page CMS, promo, laporan, inbox, dan kasir.
-  - `kasir`: Akses khusus `/kasir` (pembayaran Tunai/QRIS/Transfer, antrean bayar, dapur barista, dan buka/tutup shift 24 jam).
+  - `admin`: Hak penuh menu, varian, stok, QR Meja, analitik 24 jam, Landing Page CMS, promo, laporan, inbox, kasir, dan layar dapur.
+  - `kasir`: Akses `/kasir` & `/dapur` (pembayaran Tunai/QRIS/Transfer, antrean bayar, monitor dapur barista, dan buka/tutup shift 24 jam).
 - **Desain Grafis, Performa & Sound:**
   - Aset Canva kategori menu (`DAHeVACA7t4`: `cat-all.webp`, `cat-coffee.webp`, `cat-noncoffee.webp`, `cat-cold.webp`, `cat-pastry.webp`) + Navy-Gold Hero (`DAHeVAJ4L6k`: `hero-navy.webp`) + Tunjangan Produktif (`DAHeVJ_dCCM`), semuanya dikompresi WebP teroptimasi (`33` aset total `1.79 MB`).
   - Region Vercel dipin ke Singapore (`sin1` via `vercel.json`) sejajar dengan Supabase `ap-southeast-1`, dipadukan dengan `src/lib/cache.ts` (`unstable_cache` + `revalidateTag` dengan `{ expire: 0 }`), `Cache-Control` HTTP header, `loading.tsx` skeletons di `/`, `/admin`, `/kasir`, fast-path `proxy.ts` tanpa network auth pada rute publik tanpa cookie, RPC `public.get_admin_dashboard_summary()`, pagination 10/halaman di Admin + 8/halaman & Load More di Landing, background prefetch, dan on-demand lazy tab fetching di `/admin`.
@@ -191,9 +191,9 @@
 - **Target Deploy:** Vercel (`https://cwcoffe.vercel.app`).
 
 ### Skema Kolom Database Terkini yang Sedang Berjalan
-- **`public.menus`**: `id`, `name`, `slug`, `category` (`Coffee | Non-Coffee | Cold Drinks | Pastry & Food | Eatery & Food`), `description`, `price`, `image_url`, `is_popular`, `is_available`, `sort_order`, `created_at`, `updated_at`.
+- **`public.menus`**: `id`, `name`, `slug`, `category` (`Coffee | Non-Coffee | Cold Drinks | Pastry & Food | Eatery & Food`), `description`, `price`, `image_url`, `is_popular`, `is_available`, `sort_order`, `variants` (`jsonb`: `{name, price_delta}[]`), `addons` (`jsonb`: `{name, price}[]`), `stock_qty` (`integer nullable`, `null` = Unlimited), `created_at`, `updated_at`.
 - **`public.orders`**: `id`, `order_code`, `customer_name`, `order_type`, `table_number`, `subtotal`, `discount_amount`, `promo_code`, `tax_amount`, `total_amount`, `payment_method`, `cash_received`, `change_amount`, `status` (`PENDING | PAID | CANCELLED`), `prep_status` (`QUEUED | PREPARING | READY`), `cashier_name`, `notes`, `created_at`, `paid_at`.
-- **`public.order_items`**: `id`, `order_id`, `menu_id`, `menu_name`, `unit_price`, `quantity`, `line_total`.
+- **`public.order_items`**: `id`, `order_id`, `menu_id`, `menu_name`, `variant_label`, `unit_price`, `quantity`, `line_total`.
 - **`public.store_settings`**: `id=1`, `store_name`, `tagline`, `is_open_24h`, `operating_hours_label`, `address`, `phone`, `email`, `qris_image_url`, `bank_info`, `landing_config` (JSONB CMS), `updated_at`.
 - **`public.promos`**: `id`, `code`, `description`, `discount_type` (`PERCENT | FIXED`), `discount_value`, `min_order`, `is_active`, `created_at`.
 - **`public.cashier_shifts`**: `id`, `cashier_id`, `cashier_name`, `shift_label`, `opening_cash`, `closing_cash`, `expected_cash`, `cash_variance`, `total_tunai`, `total_qris`, `total_transfer`, `orders_count`, `notes`, `status` (`OPEN | CLOSED`), `opened_at`, `closed_at`.
@@ -202,7 +202,8 @@
 
 ### Logika Bisnis & Formula Hitung yang Berlaku Saat Ini
 - Penomoran order: `CW-YYYYMMDD-XXX` dihitung oleh `private.next_cw_order_code()` memakai `pg_advisory_xact_lock` di zona waktu `Asia/Jakarta`.
-- Integritas harga & promo: `public.create_cw_order` memvalidasi item dari `public.menus` serta promo aktif dari `public.promos`, menghitung `discount_amount` dan `total_amount = greatest(0, subtotal - discount_amount)` di server.
+- Integritas harga, varian & stok: `public.create_cw_order` & `public.create_and_pay_cw_order` mengunci baris `menus` berurutan (`FOR UPDATE`), memvalidasi `stock_qty` (auto-set `is_available = false` saat `0`), memverifikasi `variant_name` & `addon_names` dari tabel `menus` (bukan harga dari browser), menghitung `discount_amount` dari `public.promos`, dan mengembalikan stok via `public.cancel_cw_order` saat order `PENDING` dibatalkan.
+- Analitik & ringkasan dashboard: `public.get_admin_dashboard_summary()` (KPI dashboard) dan `public.get_cw_sales_analytics(p_days)` (jam sibuk 00–23 WIB, Top 6 menu, rasio metode bayar) diproses penuh di PostgreSQL.
 - Kalkulasi tunai kasir & shift 24 jam: `change_amount = cash_received - total_amount`; `expected_cash = opening_cash + total_tunai`; `cash_variance = closing_cash - expected_cash`.
 
 ### Log Pembaruan Resmi
@@ -210,3 +211,4 @@
 - `2026-12-21 (Revisi UI Brand Resmi)`: Penyesuaian ke identitas resmi **CW Coffee & Eatery** (Navy-Gold), foto outlet & produk asli, serta 6 menu *Tunjangan Produktif*.
 - `2026-12-21 (Revisi v2.0 Full Control)`: Penambahan manajemen tambah/kurang/urut/duplikat menu, animasi switch kategori Canva Konsep A + Web Audio sound effect, Landing Page CMS Editor, manajemen login & role Admin/Kasir via Edge Function `manage-admin-users`, Realtime bell POS, Shift 24 Jam, Promo/Voucher, Order Tracker, & Inbox Reservasi.
 - `2026-12-21 (Revisi v2.1 Performance & Caching)`: Konversi 27 aset Canva/Menu ke WebP hemat 94,5% (`27.97 MB -> 1.53 MB`), pin Vercel region `sin1`, implementasi `unstable_cache` + `revalidateTag` (`cw-menus`, `cw-settings`, `cw-promos`), `loading.tsx` route skeletons, skip auth network di `proxy.ts` publik tanpa cookie, RPC `get_admin_dashboard_summary()`, pagination 10/halaman Admin & 8/halaman Landing + Load More + background prefetch + lazy-load tab Admin.
+- `2026-12-21 (Revisi v3.0 — 5 Fitur Operasional Lengkap)`: Implementasi QR Code Meja otomatis (`/?table=...` + generator SVG cetak Admin), Varian & Addon per item (validasi server + stok atomik `stock_qty` & `cancel_cw_order`), Layar Monitor Dapur / Barista (`/dapur` real-time + live timer), dan Analitik Jam Sibuk 24 Jam + Top Menu + Cetak Laporan PDF (`/api/analytics` & `get_cw_sales_analytics`).

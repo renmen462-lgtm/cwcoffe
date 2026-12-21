@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminContext } from '@/lib/auth';
+import { invalidateMenuCache } from '@/lib/cache';
 
 export async function PATCH(
   request: NextRequest,
@@ -24,17 +25,14 @@ export async function PATCH(
     const action = String(body.action ?? 'pay');
 
     if (action === 'cancel') {
-      const { data, error } = await supabase
-        .from('orders')
-        .update({ status: 'CANCELLED' })
-        .eq('id', orderId)
-        .eq('status', 'PENDING')
-        .select('*, order_items(*)')
-        .single();
+      const { data, error } = await supabase.rpc('cancel_cw_order', {
+        p_order_id: orderId,
+      });
 
       if (error) {
         return NextResponse.json({ error: error.message }, { status: 400 });
       }
+      invalidateMenuCache();
       return NextResponse.json({ order: data });
     }
 

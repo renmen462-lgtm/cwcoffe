@@ -4,7 +4,9 @@ import { NextResponse, type NextRequest } from 'next/server';
 export async function updateSession(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
   const isProtectedRoute =
-    pathname.startsWith('/admin') || pathname.startsWith('/kasir');
+    pathname.startsWith('/admin') ||
+    pathname.startsWith('/kasir') ||
+    pathname.startsWith('/dapur');
   const isAuthPage = pathname.startsWith('/login') || pathname.startsWith('/auth');
   const hasSessionCookie = request.cookies
     .getAll()
@@ -68,7 +70,7 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(targetUrl);
   }
 
-  if (pathname.startsWith('/kasir') && !isStaff) {
+  if ((pathname.startsWith('/kasir') || pathname.startsWith('/dapur')) && !isStaff) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = '/login';
     loginUrl.searchParams.set('next', pathname);

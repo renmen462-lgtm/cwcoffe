@@ -19,16 +19,22 @@ import { useToast } from '@/components/ToastProvider';
 import { cwSound } from '@/lib/sound';
 
 export interface CartEntry {
+  cartKey: string;
   menu: MenuItem;
   quantity: number;
+  variantName: string | null;
+  addonNames: string[];
+  unitPrice: number;
+  variantLabel: string | null;
 }
 
 interface CartDrawerProps {
   open: boolean;
   onClose: () => void;
   cart: CartEntry[];
-  onUpdateQty: (menuId: number, delta: number) => void;
-  onRemoveItem: (menuId: number) => void;
+  initialTable?: string;
+  onUpdateQty: (cartKey: string, delta: number) => void;
+  onRemoveItem: (cartKey: string) => void;
   onClearCart: () => void;
   onOrderCreated: (order: OrderRecord) => void;
 }
@@ -37,6 +43,7 @@ export function CartDrawer({
   open,
   onClose,
   cart,
+  initialTable = '',
   onUpdateQty,
   onRemoveItem,
   onClearCart,
@@ -45,7 +52,7 @@ export function CartDrawer({
   const { showToast } = useToast();
   const [customerName, setCustomerName] = useState('');
   const [orderType, setOrderType] = useState<'Dine-In' | 'Takeaway'>('Dine-In');
-  const [tableNumber, setTableNumber] = useState('');
+  const [tableNumber, setTableNumber] = useState(initialTable);
   const [notes, setNotes] = useState('');
   const [promoInput, setPromoInput] = useState('');
   const [appliedPromo, setAppliedPromo] = useState<PromoItem | null>(null);
@@ -53,7 +60,7 @@ export function CartDrawer({
   const [submitting, setSubmitting] = useState(false);
 
   const subtotal = cart.reduce(
-    (sum, entry) => sum + entry.menu.price * entry.quantity,
+    (sum, entry) => sum + entry.unitPrice * entry.quantity,
     0
   );
 
@@ -119,6 +126,8 @@ export function CartDrawer({
         items: cart.map((entry) => ({
           menu_id: Number(entry.menu.id),
           quantity: Number(entry.quantity),
+          variant_name: entry.variantName,
+          addon_names: entry.addonNames,
         })),
       };
 
@@ -140,7 +149,7 @@ export function CartDrawer({
       );
       onClearCart();
       setCustomerName('');
-      setTableNumber('');
+      setTableNumber(initialTable);
       setNotes('');
       setPromoInput('');
       setAppliedPromo(null);
@@ -215,7 +224,7 @@ export function CartDrawer({
                     <AnimatePresence initial={false}>
                       {cart.map((entry) => (
                         <motion.div
-                          key={entry.menu.id}
+                          key={entry.cartKey}
                           layout
                           initial={{ opacity: 0, y: 8 }}
                           animate={{ opacity: 1, y: 0 }}
@@ -231,8 +240,13 @@ export function CartDrawer({
                             <p className="font-semibold text-sm text-[#0B2154] truncate">
                               {entry.menu.name}
                             </p>
+                            {entry.variantLabel && (
+                              <p className="text-[11px] font-medium text-[#52627A] truncate">
+                                {entry.variantLabel}
+                              </p>
+                            )}
                             <p className="text-xs font-mono text-[#B8820E] font-bold mt-0.5">
-                              {formatRupiah(entry.menu.price)}
+                              {formatRupiah(entry.unitPrice)}
                             </p>
                           </div>
                           <div className="flex items-center gap-1.5">
@@ -240,7 +254,7 @@ export function CartDrawer({
                               type="button"
                               onClick={() => {
                                 cwSound.play('click');
-                                onUpdateQty(entry.menu.id, -1);
+                                onUpdateQty(entry.cartKey, -1);
                               }}
                               className="w-7 h-7 rounded-lg bg-[#F4F7FA] hover:bg-slate-200 flex items-center justify-center text-[#0B2154] transition-colors cursor-pointer"
                               aria-label="Kurangi jumlah"
@@ -254,7 +268,7 @@ export function CartDrawer({
                               type="button"
                               onClick={() => {
                                 cwSound.play('click');
-                                onUpdateQty(entry.menu.id, 1);
+                                onUpdateQty(entry.cartKey, 1);
                               }}
                               className="w-7 h-7 rounded-lg bg-[#0B2154] hover:bg-[#133275] flex items-center justify-center text-white transition-colors cursor-pointer"
                               aria-label="Tambah jumlah"
@@ -263,7 +277,7 @@ export function CartDrawer({
                             </button>
                             <button
                               type="button"
-                              onClick={() => onRemoveItem(entry.menu.id)}
+                              onClick={() => onRemoveItem(entry.cartKey)}
                               className="w-7 h-7 rounded-lg text-red-600 hover:bg-red-50 flex items-center justify-center transition-colors cursor-pointer ml-1"
                               aria-label="Hapus item"
                             >
@@ -372,12 +386,19 @@ export function CartDrawer({
 
                     {orderType === 'Dine-In' && (
                       <div>
-                        <label
-                          htmlFor="order-table-number"
-                          className="block text-xs font-semibold text-[#52627A] mb-1"
-                        >
-                          Nomor Meja (Opsional)
-                        </label>
+                        <div className="flex items-center justify-between gap-2 mb-1">
+                          <label
+                            htmlFor="order-table-number"
+                            className="block text-xs font-semibold text-[#52627A]"
+                          >
+                            Nomor Meja (Opsional)
+                          </label>
+                          {initialTable && (
+                            <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                              QR: {initialTable}
+                            </span>
+                          )}
+                        </div>
                         <input
                           id="order-table-number"
                           type="text"
